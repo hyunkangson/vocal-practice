@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5257">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="음정 연습">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<title>음정 연습</title>
+<style>
+:root{--bg:#fff;--ink:#10201f;--mute:#5a6b69;--teal:#0f5257;--teal2:#2f8f84;--mint:#e0f3ed;--line:#d3e2de;--card:#f5faf8;--coral:#ef4f3e;--amber:#c98a00;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1416;--ink:#e4f1ee;--mute:#93a9a5;--teal:#11585d;--teal2:#46b3a5;--mint:#12292a;--line:#23393b;--card:#0f1d1f;--coral:#ff6b5c;--amber:#e3a92b}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.2}
+button{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border-radius:12px;border:2px solid var(--teal);background:var(--teal);color:#fff;cursor:pointer;touch-action:manipulation}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.warn{background:var(--coral);border-color:var(--coral)}
+button:disabled{opacity:.4}button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.bar{position:sticky;top:0;z-index:5;background:var(--teal);color:#fff;padding:calc(10px + var(--safe-t)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bar h1{font-size:19px;font-weight:900}
+.pill{font-size:13px;border:1.5px solid #ffffff66;border-radius:999px;padding:4px 10px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#ffffff55}.pill.on i{background:#7dffb0}
+main{max-width:620px;margin:0 auto;padding:16px 16px calc(96px + var(--safe-b))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+.tabs button{background:none;border:0;color:var(--mute);border-radius:0;min-height:58px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=true]{color:var(--teal2)}
+.lead{color:var(--mute);margin:4px 0 14px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row>button{flex:1 1 120px}
+.small{font-size:14px;color:var(--mute)}
+
+/* tuner */
+.read{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:end;margin:4px 0 10px}
+.note{font-size:clamp(52px,16vw,76px);font-weight:900;line-height:1}
+.note small{font-size:18px;font-weight:500;color:var(--mute);margin-left:4px}
+.cents{font-size:26px;font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
+.meter{grid-column:1/-1;position:relative;height:30px;border-radius:8px;background:linear-gradient(90deg,var(--mint),var(--mint));overflow:hidden}
+.meter::before{content:"";position:absolute;left:37.5%;width:25%;top:0;bottom:0;background:var(--teal2);opacity:.25}
+.meter::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--teal2)}
+.meter b{position:absolute;top:3px;bottom:3px;width:8px;margin-left:-4px;border-radius:4px;background:var(--ink);left:50%;transition:left .08s linear}
+.meter span{position:absolute;bottom:4px;font-size:11px;color:var(--mute)}
+.cv{width:100%;height:260px;display:block;border-radius:14px;background:var(--card);border:1px solid var(--line);touch-action:pan-y}
+.tgt{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center;margin-top:12px}
+.tgt output{text-align:center;font-weight:700;font-size:18px}
+.tgt button{padding:0}
+
+/* practice */
+.ex h3{font-size:19px}.ex p{margin:6px 0 10px}
+.ex .last{font-size:14px;color:var(--teal2);font-weight:700;min-height:1.4em}
+.done::after{content:" · 오늘 완료";color:var(--teal2);font-size:14px;font-weight:700}
+#exRun .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+#exRun .top h2{font-size:22px}
+.cue{border-radius:16px;padding:18px;text-align:center;background:var(--mint);margin-bottom:10px}
+.cue .ph{font-size:clamp(34px,10vw,50px);font-weight:900;line-height:1.1}
+.cue .sub{margin-top:6px;font-size:16px;min-height:1.5em}
+.cue.sing{background:var(--coral);color:#fff}.cue.listen{background:var(--teal);color:#fff}
+.fb{min-height:2.8em;font-weight:700;font-size:18px;text-align:center;margin:8px 0}
+.good{color:var(--teal2)}.bad{color:var(--coral)}.mid{color:var(--amber)}
+.lvl{height:10px;border-radius:5px;background:var(--mint);overflow:hidden;margin:8px 0}.lvl i{display:block;height:100%;width:0;background:var(--teal2)}
+.dots{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}.dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}.dots i.g{background:var(--teal2)}.dots i.b{background:var(--coral)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{font-weight:500;font-size:13px;color:var(--mute)}
+.sum{font-size:17px}.sum b{font-size:22px}
+
+/* ear */
+.big2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.big2 button{min-height:72px;font-size:19px}
+
+/* log */
+.chart{margin:4px 0 18px}.chart h3{font-size:16px;display:flex;justify-content:space-between;gap:8px}.chart h3 span{font-weight:500;color:var(--mute);font-size:14px}
+.chart svg{width:100%;height:auto;display:block}
+textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px;margin-top:8px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0}
+.msg{background:var(--card);border-left:4px solid var(--amber);padding:10px 12px;margin:10px 0;font-size:15px}
+</style>
+</head>
+<body>
+<header class="bar"><h1>음정 연습</h1><span class="pill" id="mic"><i></i><span>마이크 꺼짐</span></span></header>
+<main>
+
+<section class="view" id="v-tuner">
+  <div class="read">
+    <div class="note" id="tNote">–</div>
+    <div class="cents" id="tCents"></div>
+    <div class="meter"><span style="left:4px">-50</span><span style="right:4px">+50</span><b id="tNeedle"></b></div>
+  </div>
+  <canvas class="cv" id="tCv" aria-label="실시간 음정 그래프"></canvas>
+  <div class="tgt">
+    <button class="ghost" id="tDown" aria-label="목표음 낮추기">−</button>
+    <output id="tTgt">목표음 없음</output>
+    <button class="ghost" id="tUp" aria-label="목표음 높이기">+</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button id="tMic">마이크 켜기</button>
+    <button class="ghost" id="tPlay">목표음 듣기</button>
+    <button class="ghost" id="tClear">목표 해제</button>
+  </div>
+  <p class="small">초록 띠 안(±25센트)에 선이 머물면 맞는 음이에요. 목표음을 정하면 그 음 기준으로, 안 정하면 가장 가까운 음 기준으로 보여줘요.</p>
+  <div class="msg" id="micMsg" hidden></div>
+  <div class="msg" id="install" hidden></div>
+</section>
+
+<section class="view" id="v-practice" hidden>
+  <div id="exList">
+    <h2>오늘의 연습</h2>
+    <p class="lead">위에서부터 하나씩. 전부 해도 10분 정도예요. 조용한 곳에서, 폰은 입에서 한 뼘.</p>
+    <div class="card ex"><h3 id="d-onset">바로 꽂기</h3><p>기준음을 듣고 '나!'로 짧게. 아래에서 끌어올리지 말고 한 번에 그 음으로. 10번.</p><div class="last" id="l-onset"></div><button data-ex="onset">시작</button></div>
+    <div class="card ex"><h3 id="d-sustain">끝까지 밀기</h3><p>한 음을 6초 동안. 마지막 1초까지 같은 음, 같은 크기로. 3번.</p><div class="last" id="l-sustain"></div><button data-ex="sustain">시작</button></div>
+    <div class="card ex"><h3 id="d-drift">표류 체크</h3><p>기준 '도'를 한 번 듣고, 반주 없이 도레미파솔파미레도를 세 번. 마지막 도는 길게. 음이 얼마나 떴는지 잽니다.</p><div class="last" id="l-drift"></div><button data-ex="drift">시작</button></div>
+  </div>
+  <div id="exRun" hidden>
+    <div class="top"><h2 id="exTitle"></h2><button class="ghost" id="exStop">그만</button></div>
+    <div class="cue" id="cue"><div class="ph" id="cuePh"></div><div class="sub" id="cueSub"></div></div>
+    <div class="dots" id="exDots"></div>
+    <div class="fb" id="exFb" aria-live="polite"></div>
+    <div class="lvl" id="exLvlWrap" hidden><i id="exLvl"></i></div>
+    <canvas class="cv" id="exCv" style="height:220px" aria-label="연습 음정 그래프"></canvas>
+    <div class="row" style="margin-top:10px"><button id="exDone" hidden>다 했어요</button></div>
+    <div id="exRes"></div>
+  </div>
+</section>
+
+<section class="view" id="v-ear" hidden>
+  <h2>귀 훈련</h2>
+  <p class="lead">두 음이 나와요. 두 번째 음이 첫 음보다 높은지 낮은지 고르세요. 맞히면 차이가 줄어요. 지금 내 음이 뜨는 걸 못 느끼는 이유가 여기라서, 이게 기본기예요. 이어폰 추천.</p>
+  <div class="card">
+    <p id="eAsk" style="font-size:20px;font-weight:700;margin:0 0 12px">시작을 누르세요.</p>
+    <div class="big2" id="eAns" hidden><button data-a="-1">낮다 ↓</button><button data-a="1">높다 ↑</button></div>
+    <div class="row" style="margin-top:10px"><button id="eStart">시작</button><button class="ghost" id="eRep" hidden>다시 듣기</button></div>
+    <div class="fb" id="eFb" aria-live="polite"></div>
+    <p class="small" id="eStat">지금 차이 – · 문제 0 · 방향 바뀜 0/8</p>
+  </div>
+</section>
+
+<section class="view" id="v-log" hidden>
+  <h2>기록</h2>
+  <p class="lead">점선은 12월 7일 진단 때 값, 초록 점선은 목표예요. 낮을수록 좋아요.</p>
+  <div id="charts"></div>
+  <div class="row"><button id="copy">기록 복사해서 Claude에게 보내기</button></div>
+  <textarea id="copyTxt" hidden readonly></textarea>
+  <div class="card" style="margin-top:18px">
+    <h3>설정</h3>
+    <div class="set"><label for="sLo">연습 음역: 낮은 음</label><select id="sLo"></select></div>
+    <div class="set"><label for="sHi">연습 음역: 높은 음</label><select id="sHi"></select></div>
+    <div class="set"><label for="sTonic">표류 체크 '도' 음</label><select id="sTonic"></select></div>
+    <p class="small">기본값은 진단 결과에 맞춘 A3–A4, '도'는 A#3(=B♭3)이에요. 밤편지를 불렀던 높이예요.</p>
+    <div class="row"><button class="ghost" id="wipe">기록 전부 지우기</button></div>
+  </div>
+</section>
+
+</main>
+<nav class="tabs" aria-label="화면">
+  <button data-v="tuner" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg>튜너</button>
+  <button data-v="practice"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>연습</button>
+  <button data-v="ear"><svg viewBox="0 0 24 24"><path d="M8 18c0 2 4 3 5 0 1-2 5-4 5-9a6 6 0 0 0-12 0"/><path d="M10 10a2 2 0 1 1 4 0c0 2-2 2-2 4"/></svg>귀</button>
+  <button data-v="log"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>기록</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
