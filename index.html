@@ -91,6 +91,8 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 <main>
 
 <section class="view" id="v-tuner">
+  <div class="card" id="first" hidden><h3 style="font-size:18px">처음이시네요. 목소리 높이를 골라주세요</h3><p class="small" style="margin:6px 0 10px">연습할 음의 높이를 맞추는 데 써요. 나중에 기록 탭에서 바꿀 수 있어요.</p>
+    <div class="row"><button data-voice="low">낮은 목소리<br><span style="font-weight:400;font-size:14px">보통 남성</span></button><button data-voice="high">높은 목소리<br><span style="font-weight:400;font-size:14px">보통 여성</span></button></div></div>
   <div class="read">
     <div class="note" id="tNote">–</div>
     <div class="cents" id="tCents"></div>
@@ -146,7 +148,7 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 
 <section class="view" id="v-log" hidden>
   <h2>기록</h2>
-  <p class="lead">점선은 12월 7일 진단 때 값, 초록 점선은 목표예요. 낮을수록 좋아요.</p>
+  <p class="lead">회색 점선은 시작할 때 값, 초록 점선은 목표예요. 낮을수록 좋아요.</p>
   <div id="charts"></div>
   <div class="row"><button id="copy">기록 복사해서 Claude에게 보내기</button></div>
   <textarea id="copyTxt" hidden readonly></textarea>
@@ -155,8 +157,12 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
     <div class="set"><label for="sLo">연습 음역: 낮은 음</label><select id="sLo"></select></div>
     <div class="set"><label for="sHi">연습 음역: 높은 음</label><select id="sHi"></select></div>
     <div class="set"><label for="sTonic">표류 체크 '도' 음</label><select id="sTonic"></select></div>
-    <p class="small">기본값은 진단 결과에 맞춘 A3–A4, '도'는 A#3(=B♭3)이에요. 밤편지를 불렀던 높이예요.</p>
-    <div class="row"><button class="ghost" id="wipe">기록 전부 지우기</button></div>
+    <p class="small">연습 음역은 편하게 낼 수 있는 범위로, '도'는 노래를 자주 시작하는 높이로 맞추세요.</p>
+    <h3 style="margin-top:18px">백업</h3>
+    <p class="small" style="margin:6px 0 10px">기록은 이 폰의 이 브라우저에만 있어요. 가끔 파일로 저장해 두면 폰을 바꾸거나 데이터가 지워져도 다시 불러올 수 있어요.</p>
+    <div class="row"><button class="ghost" id="bkSave">백업 파일 저장</button><label class="ghost" style="flex:1 1 120px;display:flex;align-items:center;justify-content:center;min-height:48px;border:2px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer">백업 불러오기<input type="file" id="bkLoad" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+    <p class="small" id="bkMsg" aria-live="polite"></p>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="wipe">기록 전부 지우기</button></div>
   </div>
 </section>
 

@@ -45,11 +45,19 @@ const CORE={
 window.VP_CORE=CORE;
 
 /* ===== 설정과 기록 ===== */
-const cfg=Object.assign({lo:57,hi:69,tonic:58},S.get('cfg',{}));
+const cfg=Object.assign({lo:57,hi:69,tonic:60,base:null,voice:null},S.get('cfg',{}));
+/* 개인 설정 링크: #base=귀,오차,끌어올림%,흔들림,표류&lo=57&hi=69&tonic=58 (한 번 읽고 주소에서 지움) */
+(()=>{const h=location.hash.slice(1);if(!h.includes('='))return;const q=new URLSearchParams(h);
+ if(q.get('base')){const v=q.get('base').split(',').map(Number);if(v.length===5&&v.every(Number.isFinite))cfg.base={ear:v[0],mae:v[1],scoopRate:v[2],sd:v[3],drift:v[4]}}
+ for(const k of['lo','hi','tonic']){const n=+q.get(k);if(q.get(k)&&n>=36&&n<=84)cfg[k]=n}if(q.get('lo'))cfg.voice='custom';
+ S.set('cfg',cfg);history.replaceState(null,'',location.pathname+location.search)})();
 let recs=S.get('recs',[]);
-const BASE={date:'12/7 진단',ear:42,mae:30,scoopRate:44,sd:7,drift:45};
 const GOAL={ear:25,mae:15,scoopRate:15,sd:10,drift:15};
-function addRec(r){r.date=today();r.ts=Date.now();recs.push(r);S.set('recs',recs);renderLast();renderLog()}
+function addRec(r){r.date=today();r.ts=Date.now();recs.push(r);S.set('recs',recs);persist();renderLast();renderLog()}
+function persist(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
+/* 시작 기준값: 직접 넣은 값이 있으면 그것, 없으면 각 항목의 첫 기록 */
+function baseOf(k){if(cfg.base&&Number.isFinite(cfg.base[k]))return cfg.base[k];const c=CH.find(x=>x.k===k),p=c&&byDay(c.type,c.key,c.agg)[0];return p?(c.abs?Math.abs(p.v):p.v):null}
+const was=(k,u)=>{const b=baseOf(k);return b==null?'':` <span class="small">(시작 때 ${r0(b)}${u})</span>`};
 
 /* ===== 오디오 ===== */
 const A={ctx:null,on:false,subs:new Set(),hist:[],floor:-60,pbUntil:0,mb:[]};window.VP_A=A;
@@ -153,7 +161,7 @@ async function runOnset(){if(!await startEx('onset','바로 꽂기'))return;cons
  const s=CORE.onsetSum(rs);endEx();cue('끝','','');
  if(!s){fb('기록할 만큼 소리가 잡히지 않았어요.');return}
  if(s.n>=5)addRec({type:'onset',...s});
- $('#exRes').innerHTML=`<div class="card sum">맞힘 <b>${s.hit}/${s.n}</b><br>평균 오차 <b>${r0(s.mae)}</b>센트 · 경향 ${sgn(s.bias)}센트<br>끌어올린 비율 <b>${r0(s.scoopRate)}%</b> <span class="small">(진단 때 44%)</span></div>
+ $('#exRes').innerHTML=`<div class="card sum">맞힘 <b>${s.hit}/${s.n}</b><br>평균 오차 <b>${r0(s.mae)}</b>센트 · 경향 ${sgn(s.bias)}센트<br>끌어올린 비율 <b>${r0(s.scoopRate)}%</b> ${was('scoopRate','%')}</div>
  <table><thead><tr><th>#</th><th>목표</th><th>오차</th><th>시작 끌어올림</th></tr></thead><tbody>${rs.map((r,i)=>`<tr><td>${i+1}</td><td>${nn(r.tg)}</td><td>${r.miss?'–':sgn(r.acc)}</td><td>${r.miss?'–':sgn(r.scoop)}</td></tr>`).join('')}</tbody></table>`}
 
 /* ===== 끝까지 밀기 ===== */
@@ -187,7 +195,7 @@ async function runDrift(){if(!await startEx('drift','표류 체크'))return;cons
  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto"><rect x="40" y="${Y(25)}" width="${W-50}" height="${Y(-25)-Y(25)}" fill="var(--teal2)" opacity=".15"/><line x1="40" x2="${W-10}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>
  ${[lim-10,0,-(lim-10)].map(v=>`<text x="34" y="${Y(v)+4}" font-size="13" text-anchor="end" fill="var(--mute)">${sgn(v)}</text>`).join('')}
  <polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${r.dos.map(d=>X(d.t)+','+Y(d.c)).join(' ')}"/>${r.dos.map(d=>`<circle cx="${X(d.t)}" cy="${Y(d.c)}" r="5" fill="${Math.abs(d.c)<=25?'var(--teal2)':'var(--coral)'}"/>`).join('')}</svg>
- <p class="sum">처음 도 ${sgn(r.first)} → 마지막 도 <b>${sgn(r.last)}</b>센트</p><p class="small">위로 갈수록 음이 뜬 것. 진단 때 밤편지 후반부는 약 +45센트였어요. 목표는 ±15센트 안.</p></div>`}
+ <p class="sum">처음 도 ${sgn(r.first)} → 마지막 도 <b>${sgn(r.last)}</b>센트</p><p class="small">위로 갈수록 음이 뜬 것. 목표는 ±15센트 안.${cfg.base?` 시작 때는 약 +${r0(cfg.base.drift)}센트였어요.`:''}</p></div>`}
 
 /* ===== 귀 훈련 ===== */
 let E=null;
@@ -198,7 +206,7 @@ function eAnswer(a){if(!E||!E.cur)return;const ok=+a===E.cur.dir;E.n++;E.cur=nul
  let dir=null;if(ok){if(++E.cc>=2){E.cc=0;dir='down'}}else{E.cc=0;dir='up'}
  if(dir){if(E.last&&dir!==E.last)E.rev.push(E.d);E.last=dir;E.d=Math.min(200,Math.max(3,dir==='down'?E.d/1.3:E.d*1.3))}eStat();
  if(E.rev.length>=8||E.n>=40){const rv=E.rev.slice(-6),thr=rv.length?Math.exp(mean(rv.map(Math.log))):E.d;addRec({type:'ear',thr,n:E.n});
-  $('#eAsk').textContent=`끝! 구분 한계 약 ${r0(thr)}센트 (진단 때 42센트)`;$('#eAns').hidden=true;$('#eRep').hidden=true;$('#eStart').hidden=false;$('#eStart').textContent='다시 하기';E=null;return}
+  $('#eAsk').textContent=`끝! 구분 한계 약 ${r0(thr)}센트`+(cfg.base?` (시작 때 ${r0(cfg.base.ear)}센트)`:'');$('#eAns').hidden=true;$('#eRep').hidden=true;$('#eStart').hidden=false;$('#eStart').textContent='다시 하기';E=null;return}
  setTimeout(eTrial,600)}
 $('#eStart').onclick=()=>{ctxEnsure();E={d:60,cc:0,last:null,rev:[],n:0,cur:null};$('#eStart').hidden=true;$('#eRep').hidden=false;$('#eFb').textContent='';eTrial()};
 $('#eRep').onclick=()=>{if(E&&E.cur)ePlay()};
@@ -208,22 +216,22 @@ $('#eAns').addEventListener('click',e=>{const b=e.target.closest('button[data-a]
 function byDay(type,key,agg){const m=new Map();for(const r of recs)if(r.type===type&&Number.isFinite(r[key])){if(!m.has(r.date))m.set(r.date,[]);m.get(r.date).push(r[key])}
  return[...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1).map(([d,v])=>({d,v:agg==='min'?Math.min(...v):mean(v)}))}
 const CH=[{k:'ear',t:'귀 구분 한계',u:'센트',type:'ear',key:'thr',agg:'min'},{k:'mae',t:'바로 꽂기 평균 오차',u:'센트',type:'onset',key:'mae'},{k:'scoopRate',t:'아래에서 끌어올린 비율',u:'%',type:'onset',key:'scoopRate'},{k:'sd',t:'긴 음 흔들림',u:'센트',type:'sustain',key:'sd'},{k:'drift',t:'표류: 마지막 도',u:'센트',type:'drift',key:'last',abs:true}];
-function chart(c){const pts=byDay(c.type,c.key,c.agg).map(p=>({d:p.d.slice(5).replace('-','/'),v:c.abs?Math.abs(p.v):p.v})),b=BASE[c.k],gl=GOAL[c.k];
- const W=400,H=160,vals=pts.map(p=>p.v).concat(b,gl),mx=Math.max(...vals)*1.15,n=Math.max(pts.length,2),X=i=>44+(W-58)*(n===1?.5:i/(n-1)),Y=v=>H-22-(H-34)*v/mx;
+function chart(c){const pts=byDay(c.type,c.key,c.agg).map(p=>({d:p.d.slice(5).replace('-','/'),v:c.abs?Math.abs(p.v):p.v})),b=baseOf(c.k),gl=GOAL[c.k];
+ const W=400,H=160,vals=pts.map(p=>p.v).concat(b==null?[]:[b],gl),mx=Math.max(...vals)*1.15,n=Math.max(pts.length,2),X=i=>44+(W-58)*(n===1?.5:i/(n-1)),Y=v=>H-22-(H-34)*v/mx;
  const last=pts.length?pts[pts.length-1].v:null;
- let s=`<line x1="44" x2="${W-10}" y1="${Y(b)}" y2="${Y(b)}" stroke="var(--mute)" stroke-dasharray="5 5"/>
+ let s=(b==null?'':`<line x1="44" x2="${W-10}" y1="${Y(b)}" y2="${Y(b)}" stroke="var(--mute)" stroke-dasharray="5 5"/>`)+`
  <line x1="44" x2="${W-10}" y1="${Y(gl)}" y2="${Y(gl)}" stroke="var(--teal2)" stroke-dasharray="3 5"/>
  <text x="38" y="${Y(0)+4}" font-size="13" text-anchor="end" fill="var(--mute)">0</text><line x1="44" x2="${W-10}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
  if(pts.length){s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" points="${pts.map((p,i)=>X(i)+','+Y(p.v)).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.v)}" r="5" fill="${p.v<=gl?'var(--teal2)':'var(--ink)'}"/>`).join('');
   const lab=pts.length<=7?pts.map((p,i)=>i):[0,pts.length-1];s+=lab.map(i=>`<text x="${X(i)}" y="${H-4}" font-size="13" text-anchor="middle" fill="var(--mute)">${pts[i].d}</text>`).join('')}
  else s+=`<text x="${W/2}" y="${H/2}" font-size="15" text-anchor="middle" fill="var(--mute)">아직 기록 없음</text>`;
- return`<div class="chart"><h3>${c.t}<span>진단 ${r0(b)} · 목표 ${gl}${last!=null?' · <b style="color:var(--ink)">최근 '+r0(last)+'</b>':''}${c.u==='%'?'%':''}</span></h3><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
+ return`<div class="chart"><h3>${c.t}<span>${b==null?'':'시작 '+r0(b)+' · '}목표 ${gl}${last!=null?' · <b style="color:var(--ink)">최근 '+r0(last)+'</b>':''}${c.u==='%'?'%':''}</span></h3><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`}
 function renderLog(){$('#charts').innerHTML=CH.map(chart).join('')}
 function renderLast(){const L=t=>{for(let i=recs.length-1;i>=0;i--)if(recs[i].type===t)return recs[i];return null};
  const o=L('onset'),s=L('sustain'),d=L('drift');
  $('#l-onset').textContent=o?`최근: ${o.hit}/${o.n} 맞힘 · 끌어올림 ${r0(o.scoopRate)}%`:'';$('#l-sustain').textContent=s?`최근: 통과 ${s.pass}/${s.n} · 흔들림 ${r0(s.sd)}센트`:'';$('#l-drift').textContent=d?`최근: 마지막 도 ${sgn(d.last)}센트`:'';
  for(const t of['onset','sustain','drift'])$('#d-'+t).classList.toggle('done',recs.some(r=>r.type===t&&r.date===today()))}
-$('#copy').onclick=async()=>{const lines=['[음정 연습 기록]','진단(12/7): 귀 42센트, 음 맞추기 오차 30센트(+30 높음), 끌어올림 44%, 흔들림 7센트, 밤편지 표류 약 +45센트'];
+$('#copy').onclick=async()=>{const B=cfg.base,lines=['[음정 연습 기록]'];if(B)lines.push(`시작 기준: 귀 ${B.ear}센트, 음 맞추기 오차 ${B.mae}센트, 끌어올림 ${B.scoopRate}%, 흔들림 ${B.sd}센트, 표류 +${B.drift}센트`);
  const days=[...new Set(recs.map(r=>r.date))].sort().slice(-14);
  for(const d of days){const rs=recs.filter(r=>r.date===d),p=[];
   rs.filter(r=>r.type==='ear').forEach(r=>p.push(`귀 ${r0(r.thr)}`));rs.filter(r=>r.type==='onset').forEach(r=>p.push(`꽂기 ${r.hit}/${r.n} 오차${r0(r.mae)} 경향${sgn(r.bias)} 끌어올림${r0(r.scoopRate)}%`));
@@ -237,12 +245,28 @@ function fillSel(id,a,b,val,key){const s=$(id);s.innerHTML='';for(let m=a;m<=b;m
  s.onchange=()=>{cfg[key]=+s.value;if(cfg.lo>cfg.hi){const t=cfg.lo;cfg.lo=cfg.hi;cfg.hi=t;$('#sLo').value=cfg.lo;$('#sHi').value=cfg.hi}S.set('cfg',cfg)}}
 fillSel('#sLo',45,76,cfg.lo,'lo');fillSel('#sHi',45,79,cfg.hi,'hi');fillSel('#sTonic',45,72,cfg.tonic,'tonic');
 
+/* ===== 처음 실행: 목소리 높이 ===== */
+const VOICES={low:{lo:48,hi:60,tonic:48},high:{lo:57,hi:69,tonic:60}};
+function setVoice(v){Object.assign(cfg,VOICES[v],{voice:v});S.set('cfg',cfg);$('#sLo').value=cfg.lo;$('#sHi').value=cfg.hi;$('#sTonic').value=cfg.tonic;$('#first').hidden=true}
+if(!cfg.voice)$('#first').hidden=false;
+$('#first').addEventListener('click',e=>{const b=e.target.closest('button[data-voice]');if(b)setVoice(b.dataset.voice)});
+
+/* ===== 백업 ===== */
+$('#bkSave').onclick=()=>{const data=JSON.stringify({app:'vocal-practice',v:1,saved:new Date().toISOString(),cfg,recs},null,1),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download=`음정연습-백업-${today()}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);$('#bkMsg').textContent=`기록 ${recs.length}개를 파일로 저장했어요. 다운로드 폴더를 확인하세요.`};
+$('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const d=JSON.parse(await f.text());if(d.app!=='vocal-practice'||!Array.isArray(d.recs))throw 0;const have=new Set(recs.map(r=>r.ts));let n=0;
+  for(const r of d.recs)if(r&&typeof r.type==='string'&&typeof r.date==='string'&&!have.has(r.ts)){recs.push(r);n++}
+  recs.sort((a,b)=>(a.ts||0)-(b.ts||0));S.set('recs',recs);if(d.cfg&&!cfg.base&&d.cfg.base)cfg.base=d.cfg.base;if(d.cfg&&d.cfg.voice&&!cfg.voice){Object.assign(cfg,{lo:d.cfg.lo,hi:d.cfg.hi,tonic:d.cfg.tonic,voice:d.cfg.voice});$('#first').hidden=true}
+  S.set('cfg',cfg);persist();renderLog();renderLast();$('#bkMsg').textContent=`기록 ${n}개를 불러왔어요.`}
+ catch(err){$('#bkMsg').textContent='이 앱의 백업 파일이 아니에요.'}};
+
 /* ===== 설치 안내, 오프라인 ===== */
 const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(!standalone){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),el=$('#install');el.hidden=false;
  el.textContent=ios?'앱처럼 쓰려면: Safari 아래 공유 버튼 → "홈 화면에 추가". 홈 화면 아이콘으로 열면 전체 화면으로 실행돼요.':'앱처럼 쓰려면: Chrome 오른쪽 위 메뉴(⋮) → "앱 설치" 또는 "홈 화면에 추가".'}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&EX)stopEx()});
-renderLast();renderLog();
+persist();renderLast();renderLog();
 drawTrace($('#tCv'),{center:62,target:null});
 }
