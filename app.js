@@ -76,7 +76,7 @@ async function micOn(){ctxEnsure();if(A.on)return true;
  const src=A.ctx.createMediaStreamSource(A.stream);A.an=A.ctx.createAnalyser();A.an.fftSize=4096;A.an.smoothingTimeConstant=0;src.connect(A.an);
  const z=A.ctx.createGain();z.gain.value=0;A.an.connect(z);z.connect(A.ctx.destination);
  A.raw=new Float32Array(A.an.fftSize);A.k=Math.max(1,Math.floor(A.ctx.sampleRate/16000));A.sr2=A.ctx.sampleRate/A.k;A.ds=new Float32Array(Math.floor(A.raw.length/A.k));
- A.W=Math.round(A.sr2*.03);A.tmin=Math.floor(A.sr2/1100);A.tmax=Math.ceil(A.sr2/65);A.d=new Float32Array(A.tmax+2);
+ A.W=Math.round(A.sr2*.03);A.tmin=Math.floor(A.sr2/1100);A.tmax=Math.ceil(A.sr2/65);A.d=new Float32Array(A.tmax+2);A.fbuf=new Float32Array(A.an.frequencyBinCount);
  A.on=true;const p=$('#mic');p.classList.add('on');p.lastElementChild.textContent='마이크 켜짐';$('#tMic').textContent='마이크 끄기';requestAnimationFrame(tick);return true}
 function micOff(){if(!A.on)return;A.on=false;A.stream.getTracks().forEach(t=>t.stop());const p=$('#mic');p.classList.remove('on');p.lastElementChild.textContent='마이크 꺼짐';$('#tMic').textContent='마이크 켜기'}
 function tick(){if(!A.on)return;requestAnimationFrame(tick);
@@ -86,7 +86,12 @@ function tick(){if(!A.on)return;requestAnimationFrame(tick);
  A.floor=db<A.floor?A.floor*.7+db*.3:Math.min(A.floor+(r.f>0&&r.ap<.25?.002:.05),-25);
  const v=r.f>0&&r.ap<.25&&db>A.floor+10&&db>-70;let m=v?hz2m(r.f):NaN;
  A.mb.push(m);if(A.mb.length>3)A.mb.shift();if(v&&A.mb.length===3&&A.mb.every(Number.isFinite))m=[...A.mb].sort((a,b)=>a-b)[1];
- const smp={t,m,db,pb,v};A.hist.push(smp);while(A.hist.length&&A.hist[0].t<t-30)A.hist.shift();
+ const smp={t,m,db,pb,v};
+ if(A.spec&&v&&!pb){A.an.getFloatFrequencyData(A.fbuf);const bw=A.ctx.sampleRate/A.an.fftSize;let lo=0,hi=0,p1=-300,p2=-300;
+  for(let i=Math.ceil(70/bw);i<Math.min(A.fbuf.length,Math.floor(5000/bw));i++){const d=A.fbuf[i];if(!Number.isFinite(d))continue;const f=i*bw,p=10**(d/10);if(f<2000){lo+=p;if(d>p1)p1=d}else{hi+=p;if(f<4000&&d>p2)p2=d}}
+  if(lo>0&&hi>0){smp.br=10*Math.log10(hi/lo);smp.spr=p2-p1}
+  const T=Math.round(A.sr2/r.f);let best=0;for(let k=Math.max(1,T-1);k<=T+1;k++){let a=0,b=0,c=0;for(let j=0;j<A.W;j++){const x=ds[off+j],y=ds[off+j+k];a+=x*y;b+=x*x;c+=y*y}const rr=b*c>0?a/Math.sqrt(b*c):0;if(rr>best)best=rr}
+  best=Math.min(best,.9999);if(best>0)smp.hnr=10*Math.log10(best/(1-best))}A.hist.push(smp);while(A.hist.length&&A.hist[0].t<t-30)A.hist.shift();
  A.subs.forEach(f=>{try{f(smp)}catch(err){console.error(err)}})}
 
 /* ===== 음정 그래프 ===== */
@@ -127,7 +132,7 @@ A.subs.add(s=>{if(view!=='tuner')return;const note=$('#tNote'),ce=$('#tCents'),n
 tUpd();
 
 /* ===== 연습 공통 ===== */
-let EX=null,wake=null;
+let EX=null,wake=null;const RUNNERS={};
 function exWait(ms){return new Promise(res=>{if(!EX||EX.abort)return res(false);const f=()=>{clearTimeout(id);res(false)},id=setTimeout(()=>{EX&&EX.w.delete(f);res(true)},ms);EX.w.add(f)})}
 function collect(o){return new Promise(res=>{if(!EX||EX.abort)return res([]);const fr=[];let st=0,lv=0;const t0=A.ctx.currentTime;
  const sub=s=>{if(s.pb)return;if(!st){if(s.v){st=lv=s.t;fr.push(s)}else if(s.t-t0>o.wait)done();return}
@@ -137,14 +142,14 @@ function cue(ph,sub,mode){const c=$('#cue');c.className='cue '+(mode||'');$('#cu
 function fb(html){$('#exFb').innerHTML=html}
 let exDraw=null;
 A.subs.add(()=>{if(view==='practice'&&EX&&exDraw)drawTrace($('#exCv'),exDraw())});
-async function startEx(name,title){if(!(await micOn())){show('tuner');return false}
+async function startEx(name,title,noMic){if(noMic)ctxEnsure();else if(!(await micOn())){show('tuner');return false}
  EX={name,view:'practice',abort:false,w:new Set()};$('#exList').hidden=true;$('#exRun').hidden=false;$('#exTitle').textContent=title;$('#exRes').innerHTML='';$('#exDots').innerHTML='';fb('');$('#exLvlWrap').hidden=true;$('#exDone').hidden=true;$('#exCv').hidden=false;
  try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}return true}
 function stopEx(){if(!EX)return;EX.abort=true;EX.w.forEach(f=>f());EX.w.clear()}
 function endEx(){EX=null;exDraw=null;try{wake&&wake.release()}catch(e){}wake=null;$('#exStop').textContent='목록으로'}
 $('#exStop').onclick=()=>{if(EX)stopEx();else{$('#exRun').hidden=true;$('#exList').hidden=false;$('#exStop').textContent='그만'}};
 $('#exDone').onclick=()=>{if(EX&&EX.finish)EX.finish()};
-document.querySelector('#exList').addEventListener('click',e=>{const b=e.target.closest('button[data-ex]');if(!b)return;$('#exStop').textContent='그만';({onset:runOnset,sustain:runSustain,drift:runDrift})[b.dataset.ex]()});
+document.querySelector('#exList').addEventListener('click',e=>{const b=e.target.closest('button[data-ex]');if(!b)return;$('#exStop').textContent='그만';const fn=RUNNERS[b.dataset.ex];if(fn)fn()});
 const dots=(rs,n)=>{$('#exDots').innerHTML=Array.from({length:n},(_,i)=>`<i class="${rs[i]?(rs[i].hit||rs[i].pass?'g':'b'):''}"></i>`).join('')};
 function pickTargets(n){const out=[];let prev=null;for(let i=0;i<n;i++){let t;do{t=cfg.lo+Math.floor(Math.random()*(cfg.hi-cfg.lo+1))}while(t===prev&&cfg.hi>cfg.lo);out.push(t);prev=t}return out}
 
@@ -197,6 +202,7 @@ async function runDrift(){if(!await startEx('drift','표류 체크'))return;cons
  <polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${r.dos.map(d=>X(d.t)+','+Y(d.c)).join(' ')}"/>${r.dos.map(d=>`<circle cx="${X(d.t)}" cy="${Y(d.c)}" r="5" fill="${Math.abs(d.c)<=25?'var(--teal2)':'var(--coral)'}"/>`).join('')}</svg>
  <p class="sum">처음 도 ${sgn(r.first)} → 마지막 도 <b>${sgn(r.last)}</b>센트</p><p class="small">위로 갈수록 음이 뜬 것. 목표는 ±15센트 안.${cfg.base?` 시작 때는 약 +${r0(cfg.base.drift)}센트였어요.`:''}</p></div>`}
 
+Object.assign(RUNNERS,{onset:runOnset,sustain:runSustain,drift:runDrift});
 /* ===== 귀 훈련 ===== */
 let E=null;
 function eStat(){$('#eStat').textContent=`지금 차이 ${E?r0(E.d)+'센트':'–'} · 문제 ${E?E.n:0} · 방향 바뀜 ${E?E.rev.length:0}/8`}
@@ -230,12 +236,14 @@ function renderLog(){$('#charts').innerHTML=CH.map(chart).join('')}
 function renderLast(){const L=t=>{for(let i=recs.length-1;i>=0;i--)if(recs[i].type===t)return recs[i];return null};
  const o=L('onset'),s=L('sustain'),d=L('drift');
  $('#l-onset').textContent=o?`최근: ${o.hit}/${o.n} 맞힘 · 끌어올림 ${r0(o.scoopRate)}%`:'';$('#l-sustain').textContent=s?`최근: 통과 ${s.pass}/${s.n} · 흔들림 ${r0(s.sd)}센트`:'';$('#l-drift').textContent=d?`최근: 마지막 도 ${sgn(d.last)}센트`:'';
- for(const t of['onset','sustain','drift'])$('#d-'+t).classList.toggle('done',recs.some(r=>r.type===t&&r.date===today()))}
+ for(const t of['onset','sustain','drift'])$('#d-'+t).classList.toggle('done',recs.some(r=>r.type===t&&r.date===today()));
+ (window.VP&&window.VP.hooks||[]).forEach(f=>{try{f()}catch(e){console.error(e)}})}
 $('#copy').onclick=async()=>{const B=cfg.base,lines=['[음정 연습 기록]'];if(B)lines.push(`시작 기준: 귀 ${B.ear}센트, 음 맞추기 오차 ${B.mae}센트, 끌어올림 ${B.scoopRate}%, 흔들림 ${B.sd}센트, 표류 +${B.drift}센트`);
  const days=[...new Set(recs.map(r=>r.date))].sort().slice(-14);
  for(const d of days){const rs=recs.filter(r=>r.date===d),p=[];
   rs.filter(r=>r.type==='ear').forEach(r=>p.push(`귀 ${r0(r.thr)}`));rs.filter(r=>r.type==='onset').forEach(r=>p.push(`꽂기 ${r.hit}/${r.n} 오차${r0(r.mae)} 경향${sgn(r.bias)} 끌어올림${r0(r.scoopRate)}%`));
   rs.filter(r=>r.type==='sustain').forEach(r=>p.push(`유지 흔들림${r0(r.sd)} 끝${sgn(r.drift)} 크기${r.drop.toFixed(1)}dB`));rs.filter(r=>r.type==='drift').forEach(r=>p.push(`표류 ${sgn(r.first)}→${sgn(r.last)}`));
+  rs.filter(r=>r.type==='melody').forEach(r=>p.push(`멜로디 L${r.level} 틀린음${r0(r.wrong)}% 오차${r0(r.mae)}`));rs.filter(r=>r.type==='rhythm').forEach(r=>p.push(`박자 흔들림${r0(r.sd)}ms 빠르기${sgn(r.tempo)}%`));if(rs.some(r=>r.type==='warmup'))p.push('워밍업');
   lines.push(d+': '+p.join(' / '))}
  lines.push(`설정: 음역 ${nn(cfg.lo)}–${nn(cfg.hi)}, 도 ${nn(cfg.tonic)}`);const txt=lines.join('\n'),ta=$('#copyTxt');ta.value=txt;
  try{await navigator.clipboard.writeText(txt);$('#copy').textContent='복사됨. 채팅에 붙여넣으세요'}catch(e){ta.hidden=false;ta.focus();ta.select();$('#copy').textContent='아래 글을 길게 눌러 복사하세요'}};
@@ -268,7 +276,7 @@ if(!standalone){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),el=$('#in
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&EX)stopEx()});
 persist();renderLast();renderLog();
-window.VP={A,CORE,cfg,S,$,playNote,micOn,ctxEnsure,drawTrace,collect,exWait,stopEx,show,today,nn,ko,fold,med,mean,r0,sgn,m2hz,hz2m,pc,KO,NAMES,GOAL,renderLog,renderLast,persist,
+window.VP={A,CORE,cfg,S,$,RUNNERS,CH,addRec,startEx,endEx,exCue:cue,exFb:fb,dots,pickTargets,setExDraw:f=>{exDraw=f},getRecs:()=>recs,hooks:[],playNote,micOn,ctxEnsure,drawTrace,collect,exWait,stopEx,show,today,nn,ko,fold,med,mean,r0,sgn,m2hz,hz2m,pc,KO,NAMES,GOAL,renderLog,renderLast,persist,
  getEX:()=>EX,setEX:o=>{EX=o},view:()=>view,wakeOn:async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}},wakeOff:()=>{try{wake&&wake.release()}catch(e){}wake=null},
  fillSel:()=>{$('#sLo').value=cfg.lo;$('#sHi').value=cfg.hi;$('#sTonic').value=cfg.tonic}};
 drawTrace($('#tCv'),{center:62,target:null});
