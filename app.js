@@ -106,7 +106,7 @@ function drawTrace(cv,o){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H
 
 /* ===== 탭 ===== */
 let view='tuner';
-function show(v){if(EX&&v!=='practice'){stopEx()}view=v;document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+function show(v){if(EX&&v!==EX.view){stopEx()}view=v;document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));if(v==='log')renderLog();window.scrollTo(0,0)}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)show(b.dataset.v)});
 
@@ -138,7 +138,7 @@ function fb(html){$('#exFb').innerHTML=html}
 let exDraw=null;
 A.subs.add(()=>{if(view==='practice'&&EX&&exDraw)drawTrace($('#exCv'),exDraw())});
 async function startEx(name,title){if(!(await micOn())){show('tuner');return false}
- EX={name,abort:false,w:new Set()};$('#exList').hidden=true;$('#exRun').hidden=false;$('#exTitle').textContent=title;$('#exRes').innerHTML='';$('#exDots').innerHTML='';fb('');$('#exLvlWrap').hidden=true;$('#exDone').hidden=true;$('#exCv').hidden=false;
+ EX={name,view:'practice',abort:false,w:new Set()};$('#exList').hidden=true;$('#exRun').hidden=false;$('#exTitle').textContent=title;$('#exRes').innerHTML='';$('#exDots').innerHTML='';fb('');$('#exLvlWrap').hidden=true;$('#exDone').hidden=true;$('#exCv').hidden=false;
  try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}return true}
 function stopEx(){if(!EX)return;EX.abort=true;EX.w.forEach(f=>f());EX.w.clear()}
 function endEx(){EX=null;exDraw=null;try{wake&&wake.release()}catch(e){}wake=null;$('#exStop').textContent='목록으로'}
@@ -247,7 +247,7 @@ fillSel('#sLo',45,76,cfg.lo,'lo');fillSel('#sHi',45,79,cfg.hi,'hi');fillSel('#sT
 
 /* ===== 처음 실행: 목소리 높이 ===== */
 const VOICES={low:{lo:48,hi:60,tonic:48},high:{lo:57,hi:69,tonic:60}};
-function setVoice(v){Object.assign(cfg,VOICES[v],{voice:v});S.set('cfg',cfg);$('#sLo').value=cfg.lo;$('#sHi').value=cfg.hi;$('#sTonic').value=cfg.tonic;$('#first').hidden=true}
+function setVoice(v){Object.assign(cfg,VOICES[v],{voice:v});S.set('cfg',cfg);$('#sLo').value=cfg.lo;$('#sHi').value=cfg.hi;$('#sTonic').value=cfg.tonic;$('#first').hidden=true;show('diag')}
 if(!cfg.voice)$('#first').hidden=false;
 $('#first').addEventListener('click',e=>{const b=e.target.closest('button[data-voice]');if(b)setVoice(b.dataset.voice)});
 
@@ -268,5 +268,8 @@ if(!standalone){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),el=$('#in
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&EX)stopEx()});
 persist();renderLast();renderLog();
+window.VP={A,CORE,cfg,S,$,playNote,micOn,ctxEnsure,drawTrace,collect,exWait,stopEx,show,today,nn,ko,fold,med,mean,r0,sgn,m2hz,hz2m,pc,KO,NAMES,GOAL,renderLog,renderLast,persist,
+ getEX:()=>EX,setEX:o=>{EX=o},view:()=>view,wakeOn:async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}},wakeOff:()=>{try{wake&&wake.release()}catch(e){}wake=null},
+ fillSel:()=>{$('#sLo').value=cfg.lo;$('#sHi').value=cfg.hi;$('#sTonic').value=cfg.tonic}};
 drawTrace($('#tCv'),{center:62,target:null});
 }

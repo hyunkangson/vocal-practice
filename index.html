@@ -33,8 +33,8 @@ select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5
 .pill{font-size:13px;border:1.5px solid #ffffff66;border-radius:999px;padding:4px 10px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .pill i{width:8px;height:8px;border-radius:50%;background:#ffffff55}.pill.on i{background:#7dffb0}
 main{max-width:620px;margin:0 auto;padding:16px 16px calc(96px + var(--safe-b))}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
-.tabs button{background:none;border:0;color:var(--mute);border-radius:0;min-height:58px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+.tabs button{background:none;border:0;color:var(--mute);border-radius:0;min-height:58px;font-size:13px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current=true]{color:var(--teal2)}
 .lead{color:var(--mute);margin:4px 0 14px;font-size:15px}
@@ -83,12 +83,45 @@ td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;white
 .chart svg{width:100%;height:auto;display:block}
 textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px;margin-top:8px}
 .set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0}
+/* diag */
+#dRun .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}#dRun .top h2{font-size:22px}
+.stp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.stp button{min-width:76px}
+.stp .ok{color:var(--teal2);font-weight:700;font-size:14px}
+.rep h3{font-size:19px;margin:26px 0 8px}
+.mt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.mt h4{margin:0;font-size:16px}.mt .v{font-size:21px;font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
+.mt .m{grid-column:1/-1;height:9px;border-radius:5px;background:var(--mint);overflow:hidden;margin-top:4px}.mt .m i{display:block;height:100%}
+.mt .n{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.lv-good{background:var(--teal2)}.lv-ok{background:#5aa89d}.lv-warn{background:var(--amber)}.lv-bad{background:var(--coral)}
+.find{margin:0;padding:0;list-style:none;display:grid;gap:12px}.find>li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.find h4{margin:0 0 6px;font-size:17px}.find p{margin:0 0 6px}.find ul{margin:0;padding-left:1.2em}
+.kb svg{width:100%;height:auto;display:block}.kbl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:6px}.kbl i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .msg{background:var(--card);border-left:4px solid var(--amber);padding:10px 12px;margin:10px 0;font-size:15px}
 </style>
 </head>
 <body>
 <header class="bar"><h1>음정 연습</h1><span class="pill" id="mic"><i></i><span>마이크 꺼짐</span></span></header>
 <main>
+
+<section class="view" id="v-diag" hidden>
+  <div id="dHome">
+    <h2>목소리 진단</h2>
+    <p class="lead">6단계, 전부 10분 정도예요. 조용한 곳에서, 이어폰 없이 폰 스피커로, 폰은 입에서 한 뼘. 단계별로 따로 해도 되고, 결과는 단계마다 저장돼요.</p>
+    <div id="dSteps"></div>
+    <div class="row" style="margin-top:14px"><button id="dAll">진단 시작</button><button class="ghost" id="dNew" hidden>처음부터 새로 진단</button></div>
+    <div id="dReport" class="rep"></div>
+  </div>
+  <div id="dRun" hidden>
+    <div class="top"><h2 id="dTitle"></h2><button class="ghost" id="dStop">그만</button></div>
+    <div class="cue" id="dCue"><div class="ph" id="dPh"></div><div class="sub" id="dSub"></div></div>
+    <p class="card" id="dText" hidden style="font-size:19px;line-height:1.7"></p>
+    <div class="big2" id="dAns" hidden><button data-a="-1">낮다 ↓</button><button data-a="1">높다 ↑</button></div>
+    <div class="fb" id="dFb" aria-live="polite"></div>
+    <div class="lvl" id="dLvlW" hidden><i id="dLvl"></i></div>
+    <canvas class="cv" id="dCv" style="height:220px" aria-label="진단 음정 그래프"></canvas>
+    <div class="row" style="margin-top:10px"><button id="dDone" hidden>다 읽었어요</button><button class="ghost" id="dSkip">이 단계 건너뛰기</button></div>
+  </div>
+</section>
 
 <section class="view" id="v-tuner">
   <div class="card" id="first" hidden><h3 style="font-size:18px">처음이시네요. 목소리 높이를 골라주세요</h3><p class="small" style="margin:6px 0 10px">연습할 음의 높이를 맞추는 데 써요. 나중에 기록 탭에서 바꿀 수 있어요.</p>
@@ -168,11 +201,13 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 
 </main>
 <nav class="tabs" aria-label="화면">
+  <button data-v="diag"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/></svg>진단</button>
   <button data-v="tuner" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg>튜너</button>
   <button data-v="practice"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>연습</button>
   <button data-v="ear"><svg viewBox="0 0 24 24"><path d="M8 18c0 2 4 3 5 0 1-2 5-4 5-9a6 6 0 0 0-12 0"/><path d="M10 10a2 2 0 1 1 4 0c0 2-2 2-2 4"/></svg>귀</button>
   <button data-v="log"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>기록</button>
 </nav>
 <script src="app.js"></script>
+<script src="diag.js"></script>
 </body>
 </html>
