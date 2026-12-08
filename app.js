@@ -77,8 +77,8 @@ async function micOn(){ctxEnsure();if(A.on)return true;
  const z=A.ctx.createGain();z.gain.value=0;A.an.connect(z);z.connect(A.ctx.destination);
  A.raw=new Float32Array(A.an.fftSize);A.k=Math.max(1,Math.floor(A.ctx.sampleRate/16000));A.sr2=A.ctx.sampleRate/A.k;A.ds=new Float32Array(Math.floor(A.raw.length/A.k));
  A.W=Math.round(A.sr2*.03);A.tmin=Math.floor(A.sr2/1100);A.tmax=Math.ceil(A.sr2/65);A.d=new Float32Array(A.tmax+2);A.fbuf=new Float32Array(A.an.frequencyBinCount);
- A.on=true;const p=$('#mic');p.classList.add('on');p.lastElementChild.textContent='마이크 켜짐';$('#tMic').textContent='마이크 끄기';requestAnimationFrame(tick);return true}
-function micOff(){if(!A.on)return;A.on=false;A.stream.getTracks().forEach(t=>t.stop());const p=$('#mic');p.classList.remove('on');p.lastElementChild.textContent='마이크 꺼짐';$('#tMic').textContent='마이크 켜기'}
+ A.on=true;const p=$('#mic');p.classList.add('on');p.lastElementChild.textContent='마이크 켜짐';$('#tMic').textContent='마이크 끄기';{const sy=$('#tSay');if(sy){sy.className='say';sy.textContent='소리를 내보세요'}}requestAnimationFrame(tick);return true}
+function micOff(){if(!A.on)return;A.on=false;A.stream.getTracks().forEach(t=>t.stop());const p=$('#mic');p.classList.remove('on');p.lastElementChild.textContent='마이크 꺼짐';$('#tMic').textContent='마이크 켜기';{const sy=$('#tSay');if(sy){sy.className='say';sy.textContent='마이크를 켜고 소리를 내보세요'}}}
 function tick(){if(!A.on)return;requestAnimationFrame(tick);
  A.an.getFloatTimeDomainData(A.raw);const k=A.k,ds=A.ds,n=ds.length;for(let i=0;i<n;i++){let s=0;for(let j=0;j<k;j++)s+=A.raw[i*k+j];ds[i]=s/k}
  const off=n-A.W-A.tmax-1;let e=0;for(let i=off;i<off+A.W;i++)e+=ds[i]*ds[i];const db=10*Math.log10(e/A.W+1e-12);
@@ -126,7 +126,7 @@ $('#tMic').onclick=async()=>{if(A.on){micOff()}else await micOn()};
 A.subs.add(s=>{if(view!=='tuner')return;const note=$('#tNote'),ce=$('#tCents'),nd=$('#tNeedle');
  if(s.v&&!s.pb&&Number.isFinite(s.m)){const ref=tTarget==null?Math.round(s.m):tTarget,c=(s.m-ref)*100,near=Math.round(s.m);
   note.innerHTML=`${KO[pc(near)]}<small>${nn(near)}</small>`;ce.textContent=tTarget!=null&&Math.abs(c)>100?`목표보다 ${c>0?'높음':'낮음'}`:sgn(c)+'센트';
-  ce.className='cents '+(Math.abs(c)<=15?'good':Math.abs(c)<=35?'mid':'bad');nd.style.left=Math.max(0,Math.min(100,50+c))+'%';
+  ce.className='cents '+(Math.abs(c)<=15?'good':Math.abs(c)<=35?'mid':'bad');{const sy=$('#tSay'),ac=Math.abs(c);if(sy){sy.className='say '+(ac<=15?'good':ac<=35?'mid':'bad');sy.textContent=ac<=15?'딱 맞아요':ac<=35?(c<0?'조금 올려요 ↑':'조금 내려요 ↓'):(c<0?'더 올려요 ↑':'더 내려요 ↓')}}nd.style.left=Math.max(0,Math.min(100,50+c))+'%';
   if(Math.abs(s.m-tCenter)>4)tCenter=s.m}
  drawTrace($('#tCv'),{center:tTarget!=null?tTarget:tCenter,target:tTarget,secs:6,span:6})});
 tUpd();
@@ -154,7 +154,7 @@ const dots=(rs,n)=>{$('#exDots').innerHTML=Array.from({length:n},(_,i)=>`<i clas
 function pickTargets(n){const out=[];let prev=null;for(let i=0;i<n;i++){let t;do{t=cfg.lo+Math.floor(Math.random()*(cfg.hi-cfg.lo+1))}while(t===prev&&cfg.hi>cfg.lo);out.push(t);prev=t}return out}
 
 /* ===== 바로 꽂기 ===== */
-async function runOnset(){if(!await startEx('onset','바로 꽂기'))return;const N=10,tg=pickTargets(N),rs=[];let cur=null;
+async function runOnset(){if(!await startEx('onset','한 번에 음 찍기'))return;const N=10,tg=pickTargets(N),rs=[];let cur=null;
  exDraw=()=>({center:cur!=null?cur:62,target:cur,secs:4,span:4});dots(rs,N);
  for(let i=0;i<N&&!EX.abort;i++){cur=tg[i];cue('듣기',`${i+1}/${N} · ${ko(cur)}`,'listen');playNote(cur,1);if(!await exWait(1300))break;
   cue('나!','짧게 한 번, 바로 그 음으로','sing');const fr=await collect({wait:5,gap:.18,max:1.6});if(EX.abort)break;
@@ -185,7 +185,7 @@ async function runSustain(){if(!await startEx('sustain','끝까지 밀기'))retu
  <p class="small">통과 기준: 6초 유지, 흔들림 12센트 이하, 끝 음 변화 ±15센트 이내, 소리가 4dB 넘게 작아지지 않기.</p>`}
 
 /* ===== 표류 체크 ===== */
-async function runDrift(){if(!await startEx('drift','표류 체크'))return;const T=cfg.tonic,DEG={0:'도',2:'레',4:'미',5:'파',7:'솔'};
+async function runDrift(){if(!await startEx('drift','음이 뜨는지 체크'))return;const T=cfg.tonic,DEG={0:'도',2:'레',4:'미',5:'파',7:'솔'};
  exDraw=()=>({center:T+3.5,target:T,secs:10,span:5,degs:Array.from({length:12},(_,i)=>DEG[i]||''),tonic:T});
  cue('듣기',`기준 '도' · ${nn(T)}`,'listen');playNote(T,2.2);if(!await exWait(2500)){endEx();return}
  cue('시작','도레미파솔파미레도 × 3, 마지막 도는 길게','sing');$('#exDone').hidden=false;

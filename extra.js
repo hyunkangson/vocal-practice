@@ -24,7 +24,7 @@ const MEL={
 window.VP_MEL=MEL;
 
 /* ===== 멜로디 따라 부르기 ===== */
-async function runMelody(){if(!await V.startEx('melody','멜로디 따라 부르기'))return;let lv=S.get('melLv',1);const lv0=lv,rs=[],N=5;let draw={center:(cfg.lo+cfg.hi)/2,secs:8,span:7};V.setExDraw(()=>draw);V.dots(rs,N);
+async function runMelody(){if(!await V.startEx('melody','멜로디 따라 하기'))return;let lv=S.get('melLv',1);const lv0=lv,rs=[],N=5;let draw={center:(cfg.lo+cfg.hi)/2,secs:8,span:7};V.setExDraw(()=>draw);V.dots(rs,N);
  for(let i=0;i<N;i++){const EX=V.getEX();if(!EX||EX.abort)break;const mel=MEL.gen(lv,cfg.lo,cfg.hi),L=LEVELS[lv];draw={center:(Math.min(...mel)+Math.max(...mel))/2,secs:8,span:Math.max(5,(Math.max(...mel)-Math.min(...mel))/2+2)};
   V.exCue('듣기',`${i+1}/${N} · 레벨 ${lv} · ${mel.length}음`,'listen');let t=.05;for(const n of mel){playNote(n,L.dur*.9,t);t+=L.dur}if(!await exWait(t*1000+300))break;
   V.exCue('부르기',"'라'로 똑같이",'sing');const fr=await collect({wait:4,gap:.8,max:mel.length*L.dur+2.5});if(EX.abort)break;
@@ -38,7 +38,7 @@ async function runMelody(){if(!await V.startEx('melody','멜로디 따라 부르
  $('#exRes').innerHTML=`<div class="card sum">맞은 음 <b>${r0(pct)}%</b> · 레벨 ${lv0}${mae!=null?`<br>맞은 음의 평균 오차 <b>${r0(mae)}</b>센트`:''}<br>${lv>lv0?'다음엔 레벨 '+lv+'로 올라가요':lv<lv0?'다음엔 레벨 '+lv+'로 내려서 해요':'다음에도 레벨 '+lv}</div><p class="small">○ 정확(±20센트), 숫자 반음 안쪽 오차, ↑↓ 다른 음, – 빠짐</p>`}
 
 /* ===== 박자 유지 ===== */
-async function runRhythm(){if(!await V.startEx('rhythm','박자 유지'))return;$('#exCv').hidden=true;const rs=[];
+async function runRhythm(){if(!await V.startEx('rhythm','박자 지키기'))return;$('#exCv').hidden=true;const rs=[];
  for(const bpm of[80,110]){const EX=V.getEX();if(!EX||EX.abort)break;const r=await V.rhythmRound(bpm,V.exCue,V.exFb);if(!r)break;rs.push(r)}
  V.endEx();V.exCue('끝','','');const g=rs.filter(r=>!r.miss);if(!g.length){V.exFb('기록할 만큼 소리가 잡히지 않았어요.');return}
  const sd=mean(g.map(r=>r.sd)),tempo=mean(g.map(r=>r.tempo));V.addRec({type:'rhythm',sd,tempo});
@@ -66,8 +66,8 @@ CH.push({k:'melody',t:'멜로디 틀린 음 비율',u:'%',type:'melody',key:'wro
 Object.assign(GOAL,{melody:20,rhythm:30});
 
 /* ===== 4주 플랜 ===== */
-const TASK={warmup:{t:'워밍업',run:'warmup'},ear:{t:'귀 훈련',tab:'ear'},onset:{t:'바로 꽂기',run:'onset'},sustain:{t:'끝까지 밀기',run:'sustain'},drift:{t:'표류 체크',run:'drift'},
- melody:{t:'멜로디 따라 부르기',run:'melody'},rhythm:{t:'박자 유지',run:'rhythm'},tuner:{t:'튜너로 목표음 맞추기 3분',tab:'tuner',manual:true},song:{t:'좋아하는 노래 한 소절 녹음해서 Claude에게 보내기',manual:true}};
+const TASK={warmup:{t:'워밍업',run:'warmup'},ear:{t:'높다·낮다 맞히기',tab:'ear'},onset:{t:'한 번에 음 찍기',run:'onset'},sustain:{t:'끝까지 밀기',run:'sustain'},drift:{t:'음이 뜨는지 체크',run:'drift'},
+ melody:{t:'멜로디 따라 하기',run:'melody'},rhythm:{t:'박자 지키기',run:'rhythm'},tuner:{t:'튜너로 목표음 맞추기 3분',tab:'tuner',manual:true},song:{t:'좋아하는 노래 한 소절 녹음해서 Claude에게 보내기',manual:true}};
 function issues(){const D=V.getDiag?V.getDiag():null,s=D&&D.cur?D.cur.s:{},b=cfg.base||{},I=[];
  const ear=s.ear?s.ear.thr:b.ear,mae=s.match?s.match.mae:b.mae,scoop=s.match?s.match.scoopRate:b.scoopRate,bias=s.match?s.match.bias:null;
  if(fin(scoop)&&scoop>30)I.push({k:'onset',w:scoop/30});if(fin(mae)&&mae>30||fin(bias)&&Math.abs(bias)>=20)I.push({k:'tuner',w:Math.max(fin(mae)?mae/30:0,fin(bias)?Math.abs(bias)/20:0)});
@@ -82,14 +82,14 @@ const dayIdx=p=>{const a=new Date(p.start+'T00:00:00'),b=new Date(today()+'T00:0
 function doneToday(k){if(TASK[k].manual){const c=S.get('planChecks',{});return!!(c[today()]&&c[today()][k])}return recs().some(r=>r.type===k&&r.date===today())}
 function renderPlan(){const el=$('#plan');if(!el)return;const p=S.get('plan',null);
  if(!p){el.innerHTML=`<div class="plan"><h2>4주 맞춤 플랜</h2><p class="small" style="margin:6px 0 10px">진단 결과에서 약한 부분을 골라 매일 10–15분 할 일을 정해줘요. 진단을 안 했으면 기본 순서로 만들어요.</p><button id="planMake">플랜 만들기</button></div>`;$('#planMake').onclick=()=>{S.set('plan',makePlan());renderPlan()};return}
- const d=dayIdx(p);if(d>=28){el.innerHTML=`<div class="plan"><h2>4주 플랜 끝!</h2><p>진단 탭에서 다시 진단하면 4주 전과 비교해서 보여줘요.</p><div class="row"><button id="planDiag">다시 진단하기</button><button class="ghost" id="planNew">새 플랜 만들기</button></div></div>`;
+ const d=dayIdx(p);if(d>=28){el.innerHTML=`<div class="plan"><h2>4주 플랜 끝!</h2><p>홈에서 다시 진단하면 4주 전과 비교해서 보여줘요.</p><div class="row"><button id="planDiag">다시 진단하기</button><button class="ghost" id="planNew">새 플랜 만들기</button></div></div>`;
   $('#planDiag').onclick=()=>V.show('diag');$('#planNew').onclick=()=>{S.set('plan',makePlan());renderPlan()};return}
  const wk=Math.floor(Math.max(0,d)/7),w=p.weeks[wk],tasks=w.t.filter(k=>!(k==='song'&&![2,6].includes(d%7))),done=tasks.filter(doneToday).length;
  el.innerHTML=`<div class="plan"><h2>4주 플랜 · ${wk+1}주차 ${d%7+1}일째</h2><div class="wk">이번 주: ${esc(w.f)}</div>
  ${tasks.map(k=>{const T=TASK[k],ok=doneToday(k);return`<div class="task"><span class="ck ${ok?'on':''}" aria-label="${ok?'완료':'아직'}">${ok?'✓':''}</span><span>${esc(T.t)}</span>${T.manual?`<button class="ghost" data-chk="${k}">${ok?'취소':'했어요'}</button>`:`<button class="ghost" data-go="${k}">${ok?'다시':'하기'}</button>`}</div>`}).join('')}
  <p class="small" style="margin:10px 0 0">${done}/${tasks.length} 완료${done===tasks.length?' · 오늘 끝! 목 쉬게 해주세요':''}${p.from&&p.from.length?` · 진단에서 고른 집중 항목: ${p.from.slice(0,3).map(k=>TASK[k].t).join(', ')}`:''}</p>
  <p class="small" style="margin:4px 0 0"><a href="#" id="planReset" style="color:var(--mute)">플랜 다시 만들기</a></p></div>`;
- el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const T=TASK[b.dataset.go];if(T.tab)V.show(T.tab);else{$('#exStop').textContent='그만';V.RUNNERS[T.run]()}});
+ el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const T=TASK[b.dataset.go];if(T.tab)V.show(T.tab);else{$('#exStop').textContent='그만하기';V.RUNNERS[T.run]()}});
  el.querySelectorAll('[data-chk]').forEach(b=>b.onclick=()=>{const c=S.get('planChecks',{}),k=b.dataset.chk;c[today()]=c[today()]||{};c[today()][k]=!c[today()][k];S.set('planChecks',c);renderPlan()});
  $('#planReset').onclick=e=>{e.preventDefault();S.set('plan',makePlan());renderPlan()}}
 
@@ -98,6 +98,6 @@ function lastOf(t){const R=recs();for(let i=R.length-1;i>=0;i--)if(R[i].type===t
 V.hooks.push(()=>{const m=lastOf('melody'),r=lastOf('rhythm'),w=lastOf('warmup');
  $('#l-melody').textContent=m?`최근: 레벨 ${m.level} · 틀린 음 ${r0(m.wrong)}%`:`지금 레벨 ${S.get('melLv',1)}`;$('#l-rhythm').textContent=r?`최근: 흔들림 ${r0(r.sd)}ms`:'';$('#l-warmup').textContent=w?`최근: ${w.date}`:'';
  for(const t of['melody','rhythm','warmup'])$('#d-'+t).classList.toggle('done',recs().some(x=>x.type===t&&x.date===today()));renderPlan()});
-V.renderLast();V.renderLog();
+V.makePlan=()=>{S.set('plan',makePlan());renderPlan()};V.renderLast();V.renderLog();
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b&&b.dataset.v==='practice')renderPlan()});
 }

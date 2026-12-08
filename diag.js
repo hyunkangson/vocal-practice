@@ -55,14 +55,10 @@ const prev=()=>D.hist.length?D.hist[D.hist.length-1]:null;
 const rangeOf=()=>{const R=D.cur&&D.cur.s.range;let lo=R&&fin(R.ulo)?R.ulo:cfg.lo,hi=R&&fin(R.uhi)?R.uhi:cfg.hi;if(hi-lo<4){lo-=2;hi+=2}return[lo,hi]};
 
 const STEPS=[
- {k:'speak',t:'말하는 목소리 높이',d:'문장 하나를 평소처럼 읽어요.',mic:true,min:'0.5'},
- {k:'range',t:'음역',d:'사이렌 두 번, 그리고 한 음씩 올리고 내리며 2초씩 버티기.',mic:true,min:'3'},
- {k:'match',t:'음 맞추기',d:'낮은 음부터 높은 음까지 8개를 듣고 따라 부르기.',mic:true,min:'1.5'},
- {k:'interval',t:'음정 간격',d:'두 음을 듣고 순서대로 따라 부르기, 6번.',mic:true,min:'1.5'},
- {k:'breath',t:'음 유지와 호흡',d:'6초 고르게 유지 2번, 그리고 숨이 다할 때까지 길게 1번.',mic:true,min:'1.5'},
- {k:'timbre',t:'음색',d:'보통, 가장 작게, 가장 크게, 높은 음 크게, 떨어보기를 3–4초씩.',mic:true,min:'1.5'},
- {k:'rhythm',t:'박자',d:'딸깍 소리를 듣고, 딸깍 없이 같은 빠르기로 \'따\' 8번. 두 가지 빠르기.',mic:true,min:'1'},
- {k:'ear',t:'귀',d:'두 번째 음이 높은지 낮은지 고르기. 소리만 들어요.',mic:false,min:'2'}];
+ {k:'range',t:'음역',d:"'우~'로 가장 낮은 음에서 가장 높은 음까지 미끄러지듯 올렸다 내리기",mic:true,min:'1'},
+ {k:'match',t:'음 맞추기',d:'음 8개를 듣고 하나씩 따라 부르기',mic:true,min:'1.5'},
+ {k:'breath',t:'길게 버티기',d:'들은 음을 숨이 다할 때까지 한 번 길게',mic:true,min:'1'},
+ {k:'ear',t:'귀',d:'두 번째 음이 높은지 낮은지 고르기. 듣기만 해요',mic:false,min:'2'}];
 
 /* ===== 진행 화면 ===== */
 let dDraw=null;
@@ -88,16 +84,11 @@ const RUN={
   cue('부르세요','아래 → 위','sing');const f1=await collect({wait:5,gap:.8,max:7,on:s=>{if(s.v&&fin(s.m)&&Math.abs(s.m-c)>9)c=s.m}});if(EX.abort)return null;
   cue('사이렌 ↓','가장 높은 음에서 가장 낮은 음까지','listen');if(!await exWait(1800))return null;
   cue('부르세요','위 → 아래','sing');const f2=await collect({wait:5,gap:.8,max:7,on:s=>{if(s.v&&fin(s.m)&&Math.abs(s.m-c)>9)c=s.m}});if(EX.abort)return null;
-  const g=DC.glide(f1.concat(f2)),start=Math.round(sp?sp.sp+3:(cfg.lo+cfg.hi)/2),okNotes=[],steps=[];
-  for(const dir of[1,-1]){let t=dir>0?start:start-2,fails=0;
-   while(fails<2&&Math.abs(t-start)<=30){const tt=t;dDraw=()=>({center:tt,target:tt,secs:4,span:5});
-    cue('듣기',`${dir>0?'한 음씩 올라가기':'한 음씩 내려가기'} · ${ko(t)}`,'listen');playNote(t,1);if(!await exWait(1250))return null;
-    cue('부르기','같은 음으로 2초 버티기','sing');const fr=await collect({wait:3,gap:.4,max:2.2});if(EX.abort)return null;
-    const h=DC.hold(fr,t);steps.push({t,ok:h.ok});
-    if(h.ok){fails=0;okNotes.push(t);fb(`<span class="good">${nn(t)} 성공</span>`)}else{fails++;fb(`<span class="bad">${nn(t)} ${h.miss?'소리 없음':h.dur<.9?'너무 짧음':'음이 '+sgn(h.dev)+'센트 어긋남'}</span>`)}
-    if(!await exWait(500))return null;t+=dir*2}}
-  const r={glo:g?g.lo:null,ghi:g?g.hi:null,br:g?g.br:[],ulo:okNotes.length?Math.min(...okNotes):null,uhi:okNotes.length?Math.max(...okNotes):null,steps};
-  if(r.ulo==null&&r.glo==null)return null;return r},
+  const g=DC.glide(f1.concat(f2));if(!g||!fin(g.lo)||!fin(g.hi))return null;
+  let ulo=Math.round(g.lo)+2,uhi=Math.round(g.hi)-2;if(uhi-ulo<5){const c2=(g.lo+g.hi)/2;ulo=Math.round(c2-3);uhi=ulo+6}
+  const r={glo:g.lo,ghi:g.hi,br:g.br||[],ulo,uhi,est:true,steps:[]};
+  fb(`<span class="good">${ko(Math.round(g.lo))} ~ ${ko(Math.round(g.hi))}</span>`);await exWait(1300);
+  return r},
 
  async match(){const EX=V.getEX(),[lo,hi]=rangeOf(),tg=[];for(let i=0;i<8;i++)tg.push(Math.round(lo+(hi-lo)*(i+.5)/8));
   for(let i=tg.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tg[i],tg[j]]=[tg[j],tg[i]]}
@@ -119,18 +110,15 @@ const RUN={
   const g=rs.filter(r=>!r.miss);if(g.length<3)return null;
   return{n:g.length,mae:mean(g.map(r=>Math.abs(r.err))),stretch:mean(g.map(r=>r.err*Math.sign(r.iv))),trials:rs}},
 
- async breath(){const EX=V.getEX(),[lo,hi]=rangeOf(),mid=Math.round(lo+(hi-lo)*.4),rs=[];let cur=mid;
-  dDraw=()=>({center:cur,target:cur,secs:7,span:3});$('#dLvlW').hidden=false;
-  for(let i=0;i<2;i++){cur=mid+(i?2:0);cue('듣기',`${i+1}/2 · ${ko(cur)}`,'listen');playNote(cur,1.5);if(!await exWait(1750))return null;
-   cue('유지','6초, 끝까지 같은 음 같은 크기','sing');const fr=await collect({wait:5,gap:.45,max:6,on:(s,el)=>{$('#dLvl').style.width=Math.min(100,el/6*100)+'%'}});if(EX.abort)return null;
-   const r=CORE.sustain(fr,cur);rs.push(r);$('#dLvl').style.width='0';
-   fb(r.miss?'<span class="mid">소리 없음</span>':r.short?`<span class="bad">${r.held.toFixed(1)}초에서 끊김</span>`:`흔들림 ${r0(r.sd)} · 끝 ${sgn(r.drift)}센트 · 크기 ${r.drop.toFixed(1)}dB`);if(!await exWait(1300))return null}
-  cur=mid;dDraw=()=>({center:cur,secs:10,span:5});
-  cue('최대한 길게',"편한 높이로 '아~' 숨이 다할 때까지. 작게 해도 괜찮아요",'listen');if(!await exWait(2800))return null;
-  cue('시작','','sing');const fr=await collect({wait:5,gap:.6,max:60,on:(s,el)=>{$('#dSub').textContent=el.toFixed(1)+'초';$('#dLvl').style.width=Math.min(100,el/30*100)+'%'}});if(EX.abort)return null;
-  const m=DC.mpt(fr),g=rs.filter(r=>!r.miss&&!r.short),h=rs.filter(r=>!r.miss);if(m)fb(`최대 <b>${m.sec.toFixed(1)}</b>초`);await exWait(1200);
-  if(!g.length&&!m)return null;
-  return{sd:g.length?mean(g.map(r=>r.sd)):null,drift:g.length?mean(g.map(r=>r.drift)):null,drop:g.length?mean(g.map(r=>r.drop)):null,held:h.length?mean(h.map(r=>r.held)):null,mpt:m?m.sec:null}},
+ async breath(){const EX=V.getEX(),[lo,hi]=rangeOf(),cur=Math.round(lo+(hi-lo)*.4);
+  dDraw=()=>({center:cur,target:cur,secs:10,span:4});$('#dLvlW').hidden=false;
+  cue('듣기',`${ko(cur)} · 이 음으로 길게 버틸 거예요`,'listen');playNote(cur,1.5);if(!await exWait(1900))return null;
+  cue('최대한 길게',"같은 음으로 '아~' 숨이 다할 때까지",'sing');
+  const fr=await collect({wait:5,gap:.6,max:60,on:(s,el)=>{$('#dSub').textContent=el.toFixed(1)+'초';$('#dLvl').style.width=Math.min(100,el/20*100)+'%'}});if(EX.abort)return null;
+  const v=vf(fr),t0=v.length?v[0].t:0,r=CORE.sustain(fr.filter(x=>x.t<=t0+6.4),cur),m=DC.mpt(fr),ok=r&&!r.miss&&!r.short;
+  if(m)fb(`한 숨에 <b>${m.sec.toFixed(1)}</b>초`);await exWait(1300);
+  if(!ok&&!m)return null;
+  return{sd:ok?r.sd:null,drift:ok?r.drift:null,drop:ok?r.drop:null,held:r&&!r.miss?r.held:null,mpt:m?m.sec:null}},
 
  async timbre(){const EX=V.getEX(),[lo,hi]=rangeOf(),mid=Math.round(lo+(hi-lo)*.4),top=Math.max(mid+3,hi-2),P={};let cur=mid;dDraw=()=>({center:cur,target:cur,secs:6,span:4});
   const task=async(key,note,title,sub,dur)=>{cur=note;cue('듣기',`${title} · ${ko(note)}`,'listen');playNote(note,1.2);if(!await exWait(1450))return false;
@@ -163,7 +151,7 @@ async function runSteps(keys){if(!keys.length)return;
  V.ctxEnsure();ensureCur();const EX={name:'diag',view:'diag',abort:false,w:new Set()};V.setEX(EX);await V.wakeOn();
  $('#dHome').hidden=true;$('#dRun').hidden=false;window.scrollTo(0,0);
  for(const k of keys){if(EX.abort&&!EX.skip)break;EX.abort=false;EX.skip=false;EX.w=new Set();
-  const st=STEPS.find(s=>s.k===k);$('#dTitle').textContent=`${STEPS.indexOf(st)+1}. ${st.t}`;fb('');
+  const st=STEPS.find(s=>s.k===k),si=STEPS.indexOf(st);$('#dTitle').textContent=`${si+1}/${STEPS.length} · ${st.t}`;$('#dBar').style.width=((si+.5)/STEPS.length*100)+'%';fb('');
   $('#dText').hidden=true;$('#dAns').hidden=true;$('#dDone').hidden=true;$('#dLvlW').hidden=true;$('#dCv').hidden=!st.mic;dDraw=null;
   let res=null;try{res=await RUN[k]()}catch(err){console.error(err);res=null}
   if(res&&!EX.abort){D.cur.s[k]=res;D.cur.date=today();save()}
@@ -207,19 +195,19 @@ function keyboard(s){const R=s.range||{},sp=s.speak,P=R.ulo!=null?practiceRange(
  ${sp?`<span><i style="background:var(--amber)"></i>말하는 높이 ${nn(sp.sp)} (${r0(m2hz(sp.sp))}Hz)</span>`:''}${(R.br||[]).length?`<span><i style="background:var(--coral)"></i>목소리 뒤집힘 ${R.br.map(nn).join(', ')}</span>`:''}</div></div>`}
 
 function findings(s){const f=[],E=s.ear,M=s.match,I=s.interval,B=s.breath,R=s.range;
- if(E&&E.thr>100)f.push({h:'높낮이 구분부터 약한 편',p:`반음보다 큰 차이(${r0(E.thr)}센트)가 나야 구분했어요. 이어폰을 끼고 조용한 곳에서 귀 단계만 다시 해보세요. 그래도 같다면 부르기보다 듣기 훈련이 먼저예요.`,d:['귀 탭 훈련을 매일','튜너를 보면서 천천히 음 찾기']});
- if(M&&M.mae>50&&(!E||E.thr<=100))f.push({h:'귀는 되는데 목이 그 음을 못 찾아감',p:`평균 ${r0(M.mae)}센트 어긋났어요. 가장 흔한 유형이고, 소리를 눈으로 보면서 연습하면 빨리 좋아져요.`,d:['튜너에서 목표음 정하고 맞춘 뒤 3초 유지','허밍(음~)으로 먼저 맞추고 나서 \'아\'로']});
- if(M&&Math.abs(M.bias)>=20&&M.n>=4)f.push({h:M.bias>0?'전체적으로 음이 높게 나옴':'전체적으로 음이 낮게 나옴',p:`평균 ${sgn(M.bias)}센트.${M.highBias-M.lowBias>20?` 특히 높은 음에서 더 높아져요(낮은 음 ${sgn(M.lowBias)}, 높은 음 ${sgn(M.highBias)}).`:M.lowBias-M.highBias>20?` 특히 높은 음에서 덜 올라가요(낮은 음 ${sgn(M.lowBias)}, 높은 음 ${sgn(M.highBias)}).`:''}${E&&E.thr>Math.abs(M.bias)?` 귀 구분 한계(${r0(E.thr)}센트)보다 작은 차이라 본인은 잘 못 느껴요.`:''}`,
-  d:M.bias>0?['힘 빼고 작게 불러보기: 음이 내려와 맞으면 원인은 긴장','튜너로 눈으로 확인하며 맞추기','표류 체크로 노래 중에 쌓이는지 확인']:['목표보다 살짝 위를 노린다는 느낌으로','숨을 일정하게 내보내며 부르기']});
- if(M&&M.scoopRate>30)f.push({h:'음을 아래에서 끌어올려 시작',p:`${r0(M.scoopRate)}%의 음이 반음 넘게 아래에서 시작했어요. 음정이 흐릿하게 들리는 주원인이에요.`,d:['연습 탭 바로 꽂기','\'나\', \'마\'처럼 자음으로 시작해서 한 번에 그 음으로']});
- if(I&&I.mae>30)f.push({h:'음과 음 사이 간격이 부정확',p:`평균 ${r0(I.mae)}센트 어긋났어요.${Math.abs(I.stretch)>15?` 간격을 ${I.stretch>0?'넓게':'좁게'} 부르는 경향(${sgn(I.stretch)}센트)이 있어요.`:''}`,d:['피아노 앱으로 도-미, 도-솔 같은 간격을 치고 따라 부르기','노래를 절반 속도로 튜너 보며 부르기']});
- if(B&&fin(B.sd)&&(B.sd>20||Math.abs(B.drift)>20))f.push({h:'긴 음을 고르게 붙잡는 힘이 약함',p:`흔들림 ${r0(B.sd)}센트, 끝에서 ${sgn(B.drift)}센트 ${B.drift<0?'처짐':'올라감'}.`,d:['연습 탭 끝까지 밀기','스-- 소리로 20초 동안 숨을 일정하게 내보내기']});
- else if(B&&fin(B.drop)&&B.drop<-5)f.push({h:'긴 음 끝에서 소리가 작아짐',p:`음은 고르게 유지하는데(흔들림 ${r0(B.sd)}센트), 끝으로 갈수록 소리가 ${(-B.drop).toFixed(1)}dB 작아져요. 숨이 끝까지 받쳐주지 못하는 신호예요.`,d:['연습 탭 끝까지 밀기: 마지막 1초를 첫 1초와 같은 크기로','스-- 소리로 20초 동안 숨을 일정하게 내보내기']});
- if(B&&fin(B.mpt)&&B.mpt<10)f.push({h:'숨이 빨리 떨어짐',p:`최대 ${B.mpt.toFixed(1)}초. 10초가 안 되면 짧은 편이에요. 숨이 모자라기보다 숨이 새는 경우가 많아요.`,d:['작은 소리로 길게 유지하기','스-- 소리로 숨 오래 내보내기']});
- if(R&&fin(R.ulo)&&R.uhi-R.ulo<12)f.push({h:'쓸 수 있는 음역이 좁음',p:`버틸 수 있는 범위가 ${r0(R.uhi-R.ulo)}반음이에요. 억지로 지르기보다 사이렌으로 넓히는 게 안전해요.`,d:['립트릴이나 \'우~\'로 사이렌 매일 5번','높은 음은 작은 소리로 먼저']});
- if(R&&(R.br||[]).length)f.push({h:`${R.br.map(nn).join(', ')} 근처에서 목소리가 뒤집힘`,p:'말하는 목소리에서 가성 쪽으로 넘어가는 지점이에요. 노래하다 갑자기 삑사리가 나거나 막히는 곳이 대개 여기예요.',d:['그 근처를 \'우\'나 립트릴로 천천히 오르내리며 이어 붙이기','그 지점에서 소리를 키우지 말고 작게 지나가기']});
- if(s.rhythm&&s.rhythm.sd>40)f.push({h:'박자가 흔들림',p:`박 사이 간격이 평균 ${r0(s.rhythm.sd)}ms씩 흔들려요.${Math.abs(s.rhythm.tempo)>4?` 그리고 원래보다 ${s.rhythm.tempo>0?'빨라지는':'느려지는'} 경향(${sgn(s.rhythm.tempo)}%)이 있어요.`:''}`,d:['연습 탭 박자 유지','노래할 때 발이나 손으로 박을 세면서 부르기']});
- if(!f.length&&Object.keys(s).length>=4)f.push({h:'음정 기본기는 좋아요',p:'잰 항목에서 큰 문제가 없어요. 노래가 아쉽게 느껴진다면 음색, 발성 긴장, 리듬, 곡 선택 쪽일 가능성이 커요. 노래 한 소절을 녹음해 Claude에게 보내보세요.',d:[]});
+ if(E&&E.thr>100)f.push({k:'ear',h:'높낮이 구분부터 약한 편',p:`반음보다 큰 차이(${r0(E.thr)}센트)가 나야 구분했어요. 이어폰을 끼고 조용한 곳에서 진단의 귀 단계만 다시 해보세요. 그래도 같다면 부르기보다 듣기 훈련이 먼저예요.`,d:['연습의 높다·낮다 맞히기를 매일','튜너를 보면서 천천히 음 찾기']});
+ if(M&&M.mae>50&&(!E||E.thr<=100))f.push({k:'voice',h:'귀는 되는데 목이 그 음을 못 찾아감',p:`평균 ${r0(M.mae)}센트 어긋났어요. 가장 흔한 유형이고, 소리를 눈으로 보면서 연습하면 빨리 좋아져요.`,d:['튜너에서 목표음 정하고 맞춘 뒤 3초 유지','허밍(음~)으로 먼저 맞추고 나서 \'아\'로']});
+ if(M&&Math.abs(M.bias)>=20&&M.n>=4)f.push({k:M.bias>0?'hi':'lo',h:M.bias>0?'전체적으로 음이 높게 나옴':'전체적으로 음이 낮게 나옴',p:`평균 ${sgn(M.bias)}센트.${M.highBias-M.lowBias>20?` 특히 높은 음에서 더 높아져요(낮은 음 ${sgn(M.lowBias)}, 높은 음 ${sgn(M.highBias)}).`:M.lowBias-M.highBias>20?` 특히 높은 음에서 덜 올라가요(낮은 음 ${sgn(M.lowBias)}, 높은 음 ${sgn(M.highBias)}).`:''}${E&&E.thr>Math.abs(M.bias)?` 귀 구분 한계(${r0(E.thr)}센트)보다 작은 차이라 본인은 잘 못 느껴요.`:''}`,
+  d:M.bias>0?['힘 빼고 작게 불러보기: 음이 내려와 맞으면 원인은 긴장','튜너로 눈으로 확인하며 맞추기',"'음이 뜨는지 체크'로 노래 중에 쌓이는지 확인"]:['목표보다 살짝 위를 노린다는 느낌으로','숨을 일정하게 내보내며 부르기']});
+ if(M&&M.scoopRate>30)f.push({k:'scoop',h:'음을 아래에서 끌어올려 시작',p:`${r0(M.scoopRate)}%의 음이 반음 넘게 아래에서 시작했어요. 음정이 흐릿하게 들리는 주원인이에요.`,d:["연습의 '한 번에 음 찍기'",'\'나\', \'마\'처럼 자음으로 시작해서 한 번에 그 음으로']});
+ if(I&&I.mae>30)f.push({k:'iv',h:'음과 음 사이 간격이 부정확',p:`평균 ${r0(I.mae)}센트 어긋났어요.${Math.abs(I.stretch)>15?` 간격을 ${I.stretch>0?'넓게':'좁게'} 부르는 경향(${sgn(I.stretch)}센트)이 있어요.`:''}`,d:['피아노 앱으로 도-미, 도-솔 같은 간격을 치고 따라 부르기','노래를 절반 속도로 튜너 보며 부르기']});
+ if(B&&fin(B.sd)&&(B.sd>20||Math.abs(B.drift)>20))f.push({k:'hold',h:'긴 음을 고르게 붙잡는 힘이 약함',p:`흔들림 ${r0(B.sd)}센트, 끝에서 ${sgn(B.drift)}센트 ${B.drift<0?'처짐':'올라감'}.`,d:["연습의 '끝까지 밀기'",'스-- 소리로 20초 동안 숨을 일정하게 내보내기']});
+ else if(B&&fin(B.drop)&&B.drop<-5)f.push({k:'fade',h:'긴 음 끝에서 소리가 작아짐',p:`음은 고르게 유지하는데(흔들림 ${r0(B.sd)}센트), 끝으로 갈수록 소리가 ${(-B.drop).toFixed(1)}dB 작아져요. 숨이 끝까지 받쳐주지 못하는 신호예요.`,d:["연습의 '끝까지 밀기': 마지막 1초를 첫 1초와 같은 크기로",'스-- 소리로 20초 동안 숨을 일정하게 내보내기']});
+ if(B&&fin(B.mpt)&&B.mpt<10)f.push({k:'mpt',h:'숨이 빨리 떨어짐',p:`최대 ${B.mpt.toFixed(1)}초. 10초가 안 되면 짧은 편이에요. 숨이 모자라기보다 숨이 새는 경우가 많아요.`,d:['작은 소리로 길게 유지하기','스-- 소리로 숨 오래 내보내기']});
+ if(R&&fin(R.ulo)&&R.uhi-R.ulo<12)f.push({k:'range',h:'쓸 수 있는 음역이 좁음',p:`버틸 수 있는 범위가 ${r0(R.uhi-R.ulo)}반음이에요. 억지로 지르기보다 사이렌으로 넓히는 게 안전해요.`,d:['립트릴이나 \'우~\'로 사이렌 매일 5번','높은 음은 작은 소리로 먼저']});
+ if(R&&(R.br||[]).length)f.push({k:'brk',h:`${R.br.map(nn).join(', ')} 근처에서 목소리가 뒤집힘`,p:'말하는 목소리에서 가성 쪽으로 넘어가는 지점이에요. 노래하다 갑자기 삑사리가 나거나 막히는 곳이 대개 여기예요.',d:['그 근처를 \'우\'나 립트릴로 천천히 오르내리며 이어 붙이기','그 지점에서 소리를 키우지 말고 작게 지나가기']});
+ if(s.rhythm&&s.rhythm.sd>40)f.push({k:'rh',h:'박자가 흔들림',p:`박 사이 간격이 평균 ${r0(s.rhythm.sd)}ms씩 흔들려요.${Math.abs(s.rhythm.tempo)>4?` 그리고 원래보다 ${s.rhythm.tempo>0?'빨라지는':'느려지는'} 경향(${sgn(s.rhythm.tempo)}%)이 있어요.`:''}`,d:["연습의 '박자 지키기'",'노래할 때 발이나 손으로 박을 세면서 부르기']});
+ if(!f.length&&Object.keys(s).length>=4)f.push({k:'good',h:'음정 기본기는 좋아요',p:'잰 항목에서 큰 문제가 없어요. 노래가 아쉽게 느껴진다면 음색, 발성 긴장, 리듬, 곡 선택 쪽일 가능성이 커요. 노래 한 소절을 녹음해 Claude에게 보내보세요.',d:[]});
  return f}
 
 function genres(s){const T=s.timbre,R=s.range,M=s.match,B=s.breath,Rh=s.rhythm,I=s.interval,m=gender(s)==='m';if(!T)return[];
@@ -232,12 +220,8 @@ function genres(s){const T=s.timbre,R=s.range,M=s.match,B=s.breath,Rh=s.rhythm,I
  {k:'팝·R&B',c:[C('밝은 소리(밝기 -14dB 이상)',fin(T.bright)?T.bright>-14:null),C('비브라토를 낼 수 있음',vib),C('박자 흔들림 30ms 이하',Rh?Rh.sd<=30:null),C('끌어올림을 조절할 수 있음',M?M.scoopRate<=30:null),C('사용 음역 15반음 이상',span!=null?span>=15:null)]}];
  return G.map(g=>{const k=g.c.filter(x=>x.v!=null);return{k:g.k,n:k.length,ok:k.filter(x=>x.v).length,yes:k.filter(x=>x.v).map(x=>x.lab),no:k.filter(x=>!x.v).map(x=>x.lab)}}).filter(g=>g.n>=2).sort((a,b)=>b.ok/b.n-a.ok/a.n)}
 
-function report(c){const s=c.s,p=prev(),ps=p?p.s:{},o=[];
+function detail(c){const s=c.s,p=prev(),ps=p?p.s:{};
  const was=(get,fmt)=>{try{const v=get(ps);return fin(v)?fmt(v):''}catch(e){return''}};
- o.push(`<h3>진단 결과 <span class="small">${esc(c.date)}${Object.keys(s).length<STEPS.length?` · ${Object.keys(s).length}/${STEPS.length}단계`:''}</span></h3>`);
- if(s.range||s.speak){o.push(keyboard(s));const t=vtype(s),R=s.range;
-  if(t)o.push(`<p style="margin:12px 0 4px">가장 가까운 성부(추정): <b>${t.k}</b> <span class="small">· 훈련하면 음역이 넓어져서 바뀔 수 있어요</span></p>`);
-  if(R&&fin(R.uhi)){const top=gender(s)==='m'?74:77,sh=R.uhi-top;o.push(`<p class="small" style="margin:4px 0">노래방 키: ${gender(s)==='m'?'남자':'여자'} 발라드 최고음은 보통 ${nn(top)} 근처예요. 지금 버틸 수 있는 최고음이 ${nn(R.uhi)}라서, 원키보다 <b>${sh>=0?'원키 그대로':`약 ${-sh}키 낮춰서`}</b> 시작해 보세요. 곡마다 달라서 대략적인 출발점이에요.</p>`)}}
  const mt=[];
  if(s.ear)mt.push(meter('귀',`${r0(s.ear.thr)}센트`,lvl(s.ear.thr,25,50,100),100-Math.log(s.ear.thr/3)/Math.log(200/3)*100,'구분할 수 있는 가장 작은 차이',was(x=>x.ear.thr,v=>r0(v)+'센트')));
  if(s.match){const M=s.match;mt.push(meter('음 맞추기',`${r0(M.mae)}센트`,lvl(M.mae,25,50,100),100-M.mae,`평균 오차 · 반음 이내 ${M.hit}/${M.n} · 경향 ${sgn(M.bias)}`,was(x=>x.match.mae,v=>r0(v)+'센트')));
@@ -252,11 +236,40 @@ function report(c){const s=c.s,p=prev(),ps=p?p.s:{},o=[];
   const vb=T.vib&&T.vib.on?T.vib:T.natVib&&T.natVib.on?T.natVib:null;
   mt.push(`<div class="mt"><h4>음색 특징</h4><div class="v"></div><div class="n" style="font-size:15px;color:var(--ink)">밝기 <b>${!fin(T.bright)?'-':T.bright>-14?'밝은 편':T.bright>-24?'중간':'어두운 편'}</b>${fin(T.bright)?` (${r0(T.bright)}dB)`:''} · 울림 <b>${!fin(T.sprLoud)?'-':T.sprLoud>-18?'강한 편':T.sprLoud>-28?'중간':'약한 편'}</b>${fin(T.sprLoud)?` (${r0(T.sprLoud)}dB)`:''}<br>비브라토 <b>${vb?`있음 · ${vb.rate.toFixed(1)}Hz, ±${r0(vb.extent)}센트`:'없음'}</b>${T.natVib&&T.natVib.on?' (저절로 나옴)':''} · 높은 음 ${nn(T.top)} 크게 <b>${T.high?(T.high.ok?'됨':'어려움'):'-'}</b></div></div>`)}
  if(s.rhythm)mt.push(meter('박자',`${r0(s.rhythm.sd)}ms`,lvl(s.rhythm.sd,25,40,60),100-s.rhythm.sd,`박 사이 흔들림 · 빠르기 ${sgn(s.rhythm.tempo)}%${Math.abs(s.rhythm.drift)>8?(s.rhythm.drift<0?' · 점점 빨라짐':' · 점점 느려짐'):''}`,was(x=>x.rhythm.sd,v=>r0(v)+'ms')));
- if(mt.length)o.push(mt.join(''));
- const G=genres(s);if(G.length){o.push('<h3>장르별로 지금 가까운 정도</h3><p class="small" style="margin:0 0 10px">"어울린다"는 판정이 아니라, 지금 잰 특징이 각 장르가 보통 쓰는 소리와 얼마나 겹치는지예요. 기준값은 대략이고 폰 마이크 영향을 받아요. 훈련하면 바뀌어요.</p><ul class="find">'+G.map(g=>`<li><h4>${g.k} <span class="small">${g.ok}/${g.n}</span></h4><div class="lvl" style="margin:4px 0 8px"><i style="width:${r0(g.ok/g.n*100)}%"></i></div>${g.yes.length?`<p><b>가까운 점</b> ${esc(g.yes.join(', '))}</p>`:''}${g.no.length?`<p><b>필요한 점</b> ${esc(g.no.join(', '))}</p>`:''}</li>`).join('')+'</ul>')}
- const f=findings(s);if(f.length){o.push('<h3>먼저 손볼 것</h3><ul class="find">'+f.map(x=>`<li><h4>${esc(x.h)}</h4><p>${esc(x.p)}</p>${x.d.length?'<ul>'+x.d.map(d=>`<li>${esc(d)}</li>`).join('')+'</ul>':''}</li>`).join('')+'</ul>')}
- o.push(`<div class="row" style="margin-top:16px"><button id="dApply">이 결과로 연습 설정 맞추기</button><button class="ghost" id="dCopy">결과 복사</button></div><p class="small" id="dMsg" aria-live="polite"></p><textarea id="dTxt" hidden readonly></textarea>`);
- if(D.hist.length)o.push(`<p class="small" style="margin-top:14px">지난 진단 ${D.hist.length}번 · 가장 최근 ${esc(p.date)}. 위 숫자 옆 "지난번"이 그때 값이에요.</p>`);
+ return mt.join('')}
+const ICON={ear:'<path d="M8 18c0 2 4 3 5 0 1-2 5-4 5-9a6 6 0 0 0-12 0"/><path d="M10 10a2 2 0 1 1 4 0c0 2-2 2-2 4"/>',target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',iv:'<path d="M4 18 10 8l4 6 6-10"/>',wave:'<path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/>',wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',range:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/>',drop:'<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;
+const HL={ear:'음 높이를 듣는 귀부터<br>키워볼게요',voice:'목이 음을 찾아가는<br>연습부터 해요',hi:'음이 전체적으로<br>높게 나오는 편이에요',lo:'음이 전체적으로<br>낮게 나오는 편이에요',scoop:'음을 한 번에<br>찍는 연습부터 해요',iv:'음과 음 사이 간격을<br>다듬어볼게요',hold:'긴 음을 고르게<br>버티는 연습부터 해요',fade:'긴 음 끝까지<br>힘을 유지해볼게요',mpt:'숨을 조금 더<br>길게 써볼게요',range:'쓸 수 있는 음역을<br>넓혀볼게요',brk:'목소리가 뒤집히는 곳을<br>이어볼게요',rh:'박자를 일정하게<br>잡아볼게요',good:'음정 기본기는<br>좋아요'};
+function rows(s){const o=[],E=s.ear,M=s.match,B=s.breath,R=s.range,I=s.interval,Rh=s.rhythm,T=s.timbre;
+ const add=(ic,t,d,l)=>o.push({l,h:`<div class="rw"><span class="ic ${l==='good'||l==='ok'?'g':'w'}">${svg(ic)}</span><div class="tx"><b>${t}</b><span>${d}</span></div><em class="${l==='good'||l==='ok'?'g':'w'}">${l==='good'?'좋아요':l==='ok'?'괜찮아요':'연습 필요'}</em></div>`});
+ if(E){const t=E.thr;add('ear','듣는 귀',t<100?`반음보다 작은 차이(${r0(t)}센트)까지 구분해요`:`반음 ${(t/100).toFixed(1)}개 이상 차이 나야 구분해요`,lvl(t,25,50,100))}
+ if(M){const m=M.mae;let d=m<=25?'거의 정확하게 맞춰요':m<100?`평균 ${r0(m)}센트 벗어나요. 반음 안쪽이에요`:`목표에서 평균 반음 ${(m/100).toFixed(1)}개 벗어나요`;if(Math.abs(M.bias)>=20&&m>25)d+=` · 대체로 ${M.bias>0?'높게':'낮게'} 불러요`;add('target','음 맞추기',d,lvl(m,25,50,100));
+  if(M.scoopRate>30)add('up','음 시작',`${r0(M.scoopRate)}%를 아래에서 끌어올려 시작해요`,lvl(M.scoopRate,15,30,50))}
+ if(I)add('iv','음 사이 간격',I.mae<=15?'간격을 정확하게 불러요':`평균 ${r0(I.mae)}센트 어긋나요${Math.abs(I.stretch)>15?` · ${I.stretch>0?'넓게':'좁게'} 부르는 편`:''}`,lvl(I.mae,15,30,50));
+ if(B&&fin(B.sd))add('wave','음 유지',B.sd<=12?'흔들림 없이 고르게 버텨요':`길게 낼 때 음이 ${r0(B.sd)}센트쯤 흔들려요`,lvl(B.sd,12,25,40));
+ if(B&&fin(B.mpt))add('wind','숨 길이',`한 숨에 ${B.mpt.toFixed(1)}초${B.mpt<10?' · 10초는 넘겨볼게요':B.mpt<15?' · 15초가 목표예요':' · 충분해요'}`,lvl(B.mpt,20,15,10,true));
+ if(R&&fin(R.ulo)){const n=R.uhi-R.ulo;add('range','편하게 쓰는 음역',`${ko(R.ulo)}부터 ${ko(R.uhi)}까지, 반음 ${r0(n)}개`,lvl(n,19,14,10,true))}
+ if(Rh)add('clock','박자',Rh.sd<=25?`일정해요${Math.abs(Rh.tempo)>4?` · 혼자 하면 조금 ${Rh.tempo>0?'빨라지는':'느려지는'} 편`:''}`:`박 사이가 평균 ${r0(Rh.sd)}ms씩 흔들려요`,lvl(Rh.sd,25,40,60));
+ if(T&&fin(T.hnr))add('drop','소리 맑기',T.hnr>=15?'숨소리 섞이지 않고 깨끗해요':T.hnr>=10?'숨소리가 조금 섞여요':'숨소리나 거친 소리가 많이 섞여요',lvl(T.hnr,15,10,6,true));
+ return o}
+function voiceCard(s){const R=s.range,sp=s.speak,t=vtype(s),g=gender(s);
+ const title=t?`${t.k}에 가까운 목소리`:g==='m'?'낮은 목소리':'높은 목소리';let bar='',key='',miss='';
+ if(R&&fin(R.glo)&&fin(R.ghi)){const a=Math.min(R.glo,sp?sp.sp:99)-4,b=Math.max(R.ghi,sp?sp.sp:0)+4,P=m=>Math.max(0,Math.min(100,(m-a)/(b-a)*100));
+  bar=`<div class="vbar"><i class="all" style="left:${P(R.glo)}%;right:${100-P(R.ghi)}%"></i>${fin(R.ulo)?`<i class="use" style="left:${P(R.ulo)}%;right:${100-P(R.uhi+1)}%"></i>`:''}${sp?`<b style="left:${P(sp.sp)}%"></b>`:''}</div><div class="vlab"><span>${ko(Math.round(R.glo))}</span>${sp?`<span class="me">말할 때 ${KO2(sp.sp)}</span>`:fin(R.ulo)?`<span class="me">편한 음역 ${KO2(R.ulo)}~${KO2(R.uhi)}</span>`:''}<span>${ko(Math.round(R.ghi))}</span></div>`}
+ if(R&&fin(R.uhi)){const top=g==='m'?74:77,sh=R.uhi-top;key=`<p class="vkey">노래방에서는 <b>${sh>=0?'원키 그대로':`${-sh}키 낮춰서`}</b> 시작해 보세요</p>`}
+ if(!R||!fin(R.ulo))miss=`<div class="vmiss"><span class="ic">${svg('info')}</span><span>음역은 아직 안 쟀어요</span><button class="link" data-step="range">1분 재기</button></div>`;
+ return`<div class="vcard"><span class="cap">내 목소리</span><h3>${title}</h3>${bar}${key}${miss}</div>`}
+const KO2=m=>{const r=Math.round(m);return V.KO[pc(r)]+' ('+nn(r)+')'};
+function report(c){const s=c.s,f=findings(s),k=f.length?f[0].k:'good',R=rows(s),need=R.filter(x=>x.l==='warn'||x.l==='bad').length,n=Object.keys(s).length;
+ const o=[];
+ o.push(`<div class="row" style="justify-content:space-between;margin:4px 0 10px"><span class="small" style="font-weight:500">${esc(c.date)} 진단${n<STEPS.length?` · ${n}/${STEPS.length}단계`:''}</span><button class="link" id="dRedo">다시 진단하기</button></div>`);
+ o.push(`<h1>${HL[k]||HL.good}</h1><p class="lead" style="margin-bottom:0">${R.length}가지를 살펴봤어요.${need?` ${need}가지는 연습이 필요하고, 가장 먼저 할 것부터 골라뒀어요.`:' 지금처럼만 꾸준히 해요.'}</p>`);
+ o.push(voiceCard(s));
+ if(R.length)o.push(`<div class="sec"><h2>한눈에 보기</h2><span class="small">${need?`${need}가지 연습 필요`:'모두 좋아요'}</span></div><div class="rws">${R.map(x=>x.h).join('')}</div>`);
+ const ff=f.filter(x=>x.d.length).slice(0,2);
+ if(ff.length)o.push(`<div class="todo"><span class="cap">먼저 손볼 것</span><ul>${ff.map(x=>`<li><h4>${esc(x.h)}</h4><p>${esc(x.p)}</p>${x.d.map(d=>`<div class="tip">${esc(d)}</div>`).join('')}</li>`).join('')}</ul></div>`);
+ o.push(`<details class="more"><summary><div>숫자로 자세히 보기<span>센트·dB 원래 값, 지난번과 비교, 복사</span></div></summary><div class="in">${detail(c)}<div class="row" style="margin-top:14px"><button class="ghost" id="dCopy" style="background:var(--bg)">결과 텍스트 복사</button></div><textarea id="dTxt" hidden readonly></textarea>${D.hist.length?`<p class="small" style="margin-top:12px">지난 진단 ${D.hist.length}번 · 가장 최근 ${esc(prev().date)}</p>`:''}</div></details>`);
+ o.push(`<div class="cta"><button class="big" id="dApply">이 결과로 연습 시작하기</button><p class="small" id="dMsg" aria-live="polite" style="text-align:center;margin:6px 0 0"></p></div>`);
  return o.join('')}
 
 function text(c){const s=c.s,L=[`[목소리 진단 ${c.date}]`];
@@ -269,14 +282,17 @@ function text(c){const s=c.s,L=[`[목소리 진단 ${c.date}]`];
  if(s.rhythm)L.push(`박자: 흔들림 ${r0(s.rhythm.sd)}ms, 빠르기 ${sgn(s.rhythm.tempo)}%`);
  if(s.ear)L.push(`귀: ${r0(s.ear.thr)}센트`);const G=genres(s);if(G.length)L.push('장르 겹침: '+G.map(g=>`${g.k} ${g.ok}/${g.n}`).join(', '));return L.join('\n')}
 
-function render(){const c=D.cur,s=c?c.s:{},done=Object.keys(s).length;
- $('#dSteps').innerHTML=STEPS.map((st,i)=>`<div class="stp"><div><b>${i+1}. ${st.t}</b> <span class="small">약 ${st.min}분</span><div class="small">${st.d}</div>${s[st.k]?'<div class="ok">완료</div>':''}</div><button class="ghost" data-step="${st.k}">${s[st.k]?'다시':'하기'}</button></div>`).join('');
- const left=STEPS.length-done;$('#dAll').textContent=done===0?'진단 시작 (전체 10분)':left?`남은 ${left}단계 이어서 하기`:'모든 단계 완료';$('#dAll').disabled=left===0;
- $('#dNew').hidden=!done;$('#dNew').textContent='처음부터 새로 진단';
- $('#dReport').innerHTML=done?report(c):'';
+function render(){const c=D.cur,s=c?c.s:{},done=Object.keys(s).filter(k=>STEPS.some(st=>st.k===k)).length,any=Object.keys(s).length;
+ $('#dSteps').innerHTML=STEPS.map((st,i)=>`<div class="stp"><span class="n ${s[st.k]?'ok':''}">${s[st.k]?'✓':i+1}</span><div><b>${st.t}</b> <span class="small">· ${st.min}분</span><div class="small">${st.d}</div></div><button data-step="${st.k}">${s[st.k]?'다시':'하기'}</button></div>`).join('');
+ const left=STEPS.length-done;$('#dAll').textContent=done===0?'진단 시작하기 · 약 5분':left?`남은 ${left}단계 이어서 하기`:'모든 단계 완료';$('#dAll').hidden=left===0;
+ $('#dNew').hidden=!any;$('#dNew').textContent='처음부터 새로 진단';
+ $('#dIntroH').innerHTML=any?'진단 단계':'5분이면 내 목소리를<br>알 수 있어요';$('#dIntroP').hidden=!!any;$('#dIntro').hidden=!!any&&!$('#dIntro').dataset.open;
+ $('#dReport').innerHTML=any?report(c):'';
+ const rd=$('#dRedo');if(rd)rd.onclick=()=>{$('#dIntro').dataset.open='1';$('#dIntro').hidden=false;$('#dIntro').scrollIntoView({behavior:'smooth',block:'start'})};
  const ap=$('#dApply');if(ap)ap.onclick=()=>{const R=s.range;if(R&&fin(R.ulo)){Object.assign(cfg,practiceRange(R),{voice:'custom'})}
   const b=Object.assign({},cfg.base||{});if(s.ear)b.ear=r0(s.ear.thr);if(s.match){b.mae=r0(s.match.mae);b.scoopRate=r0(s.match.scoopRate)}if(s.breath&&fin(s.breath.sd))b.sd=r0(s.breath.sd);cfg.base=b;
-  S.set('cfg',cfg);V.fillSel();V.renderLog();V.renderLast();$('#dMsg').textContent=`맞췄어요. 연습 음역 ${nn(cfg.lo)}–${nn(cfg.hi)}, 표류 체크 '도' ${nn(cfg.tonic)}, 기록 그래프의 시작 기준도 이 결과로 바꿨어요.`};
+  S.set('cfg',cfg);V.fillSel();V.renderLog();V.renderLast();{const pl=S.get('plan',null);if((!pl||pl.start<c.date)&&V.makePlan)V.makePlan()}V.hooks.forEach(h=>{try{h()}catch(e){}});V.show('practice')};
  const cp=$('#dCopy');if(cp)cp.onclick=async()=>{const t=text(c),ta=$('#dTxt');ta.value=t;try{await navigator.clipboard.writeText(t);cp.textContent='복사됨'}catch(e){ta.hidden=false;ta.focus();ta.select();cp.textContent='아래 글을 길게 눌러 복사'}}}
+$('#dReport').addEventListener('click',e=>{const b=e.target.closest('button[data-step]');if(b)runSteps([b.dataset.step])});
 render();
 }
