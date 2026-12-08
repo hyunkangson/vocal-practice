@@ -227,7 +227,7 @@ function detail(c){const s=c.s,p=prev(),ps=p?p.s:{};
  if(s.match){const M=s.match;mt.push(meter('음 맞추기',`${r0(M.mae)}센트`,lvl(M.mae,25,50,100),100-M.mae,`평균 오차 · 반음 이내 ${M.hit}/${M.n} · 경향 ${sgn(M.bias)}`,was(x=>x.match.mae,v=>r0(v)+'센트')));
   mt.push(meter('끌어올려 시작',`${r0(M.scoopRate)}%`,lvl(M.scoopRate,15,30,50),100-M.scoopRate,'음을 아래에서 미끄러져 시작한 비율',was(x=>x.match.scoopRate,v=>r0(v)+'%')))}
  if(s.interval)mt.push(meter('음정 간격',`${r0(s.interval.mae)}센트`,lvl(s.interval.mae,15,30,50),100-s.interval.mae*1.5,`평균 오차 · ${Math.abs(s.interval.stretch)<=10?'넓이 경향 없음':s.interval.stretch>0?'넓게 부르는 경향':'좁게 부르는 경향'}`,was(x=>x.interval.mae,v=>r0(v)+'센트')));
- if(s.breath&&fin(s.breath.sd))mt.push(meter('음 유지',`${r0(s.breath.sd)}센트`,lvl(s.breath.sd,12,25,40),100-s.breath.sd*2,`흔들림 · 끝 ${sgn(s.breath.drift)}센트 · 크기 ${s.breath.drop.toFixed(1)}dB`,was(x=>x.breath.sd,v=>r0(v)+'센트')));
+ if(s.breath&&fin(s.breath.sd))mt.push(meter('음 유지',`${r0(s.breath.sd)}센트`,lvl(s.breath.sd,12,25,40),100-s.breath.sd*2,`흔들림 · 끝 ${sgn(s.breath.drift)}센트 · 크기 ${fin(s.breath.drop)?s.breath.drop.toFixed(1):'-'}dB`,was(x=>x.breath.sd,v=>r0(v)+'센트')));
  if(s.breath&&fin(s.breath.mpt))mt.push(meter('최대 발성 시간',`${s.breath.mpt.toFixed(1)}초`,lvl(s.breath.mpt,20,15,10,true),s.breath.mpt/30*100,'숨 한 번으로 끌 수 있는 시간',was(x=>x.breath.mpt,v=>v.toFixed(1)+'초')));
  if(s.range&&fin(s.range.ulo))mt.push(meter('사용 가능 음역',`${r0(s.range.uhi-s.range.ulo)}반음`,lvl(s.range.uhi-s.range.ulo,19,14,10,true),(s.range.uhi-s.range.ulo)/28*100,`${nn(s.range.ulo)}–${nn(s.range.uhi)} · 2초 버틸 수 있는 음`,was(x=>x.range.uhi-x.range.ulo,v=>r0(v)+'반음')));
  const T=s.timbre;if(T){
@@ -260,12 +260,29 @@ function voiceCard(s){const R=s.range,sp=s.speak,t=vtype(s),g=gender(s);
  if(!R||!fin(R.ulo))miss=`<div class="vmiss"><span class="ic">${svg('info')}</span><span>음역은 아직 안 쟀어요</span><button class="link" data-step="range">1분 재기</button></div>`;
  return`<div class="vcard"><span class="cap">내 목소리</span><h3>${title}</h3>${bar}${key}${miss}</div>`}
 const KO2=m=>{const r=Math.round(m);return V.KO[pc(r)]+' ('+nn(r)+')'};
+const SONGS={m:[['서른 즈음에','김광석',52,68],['먼지가 되어','김광석',45,67],['감사','김동률',41,68],['기억의 습작','김동률(전람회)',43,68],['Replay','김동률',41,68],['아이처럼','김동률',45,67],['이미 넌 고마운 사람','김연우',46,68],['별 시','박효신',56,68],['너에게로 또 다시','변진섭',51,68],['그대에게','신해철(무한궤도)',47,68],['친구','안재욱',50,68],['겨울을 걷는다','윤딴딴',47,68],['가로수 그늘 아래 서면','이문세',43,68],['그대를 사랑하는 10가지 이유','이석훈',46,68],['어떻게 사랑이 그래요','이승환',46,68],['비상','임재범',48,68],['잠이 오질 않네요','장범준',44,68],['스토커','10CM',49,68],['별','이수',48,68],['내가 널 닮아서','뮤지',41,68],['고등어','노라조',56,68],['숨','박효신',null,70],['야생화','박효신',null,72]],
+ f:[['사랑 그 쓸쓸함에 대하여','양희은',53,67],['미스코리아','이효리',53,70],['STAY','BLACKPINK',56,70],['상록수','양희은',52,71],['비도 오고 그래서','헤이즈',56,71],['가리워진 길','볼빨간사춘기',55,71],['라라라','이수영',54,71],['홀로','이하이',51,71],['스물다섯, 스물하나','자우림',55,72],['24시간이 모자라','선미',60,72],['우리가 헤어져야 했던 이유','BIBI',55,72],['LATATA','(여자)아이들',57,72],['Sweet Dream','장나라',57,72],['인연','이선희',52,73],['기다리다','윤하',55,73],['줄게','조현아',58,73],['Fabulous','태연',54,73],['Ditto','NewJeans',54,73],['시간이 흐른 뒤','윤미래',54,73]]};
+function songCard(s){const R=s.range,g=gender(s),L=SONGS[g==='f'?'f':'m'];
+ const top=R&&fin(R.uhi)?R.uhi:R&&fin(R.ghi)?Math.round(R.ghi)-2:g==='f'?71:66,bot=R&&fin(R.ulo)?R.ulo:R&&fin(R.glo)?Math.round(R.glo)+2:g==='f'?55:45;
+ const M=s.match,E=s.ear,narrow=(M&&M.mae>100)||(E&&E.thr>100);
+ const fit=x=>x[2]==null||x[2]>=bot-2;
+ let easy=L.filter(x=>x[3]<=top&&fit(x)).sort((a,b)=>narrow?(a[3]-(a[2]??a[3]-12))-(b[3]-(b[2]??b[3]-12)):b[3]-a[3]).slice(0,3).map(x=>({x,k:0}));
+ if(easy.length<3)easy=easy.concat(L.filter(x=>x[3]>top&&fit(x)&&!easy.some(e=>e.x===x)).sort((a,b)=>a[3]-b[3]).slice(0,3-easy.length).map(x=>({x,k:top-x[3]})));
+ const used=new Set(easy.map(e=>e.x));
+ const mx=Math.max(top,...easy.map(e=>e.x[3])),hard=L.filter(x=>x[3]>mx&&x[3]<=top+6&&!used.has(x)).sort((a,b)=>a[3]-b[3]).slice(0,3).map(x=>({x,up:x[3]-top}));
+ if(!easy.length&&!hard.length)return'';
+ const row=(x,tag,cls,sub)=>`<div class="sg"><div><b>${esc(x[0])}</b><span>${esc(x[1])} · ${sub}</span></div><em class="${cls}">${tag}</em></div>`;
+ return`<div class="sec"><h2>불러볼 만한 노래</h2><span class="small">내 음역 기준</span></div>
+ <div class="songs"><h4>지금 편하게 부를 곡</h4>${narrow?'<p class="small">음 폭이 좁은 곡부터 골랐어요. 음정 연습용으로 좋아요.</p>':''}${easy.map(e=>row(e.x,e.k?`${e.k}키`:'원키',e.k?'w':'g',e.k?`${-e.k}키 낮추면 편해요`:`최고음 ${KO2(e.x[3])}`)).join('')}
+ ${hard.length?`<h4 style="margin-top:14px">도전해볼 만한 곡</h4>${hard.map(h=>row(h.x,'도전','w',`최고음 ${KO2(h.x[3])} · 편한 음보다 반음 ${h.up}개 위`)).join('')}`:''}
+ <p class="small" style="margin:10px 0 0">곡 음역은 공개된 자료를 바탕으로 한 대략값이에요. 노래방에서는 키를 1~2 낮춰 시작해 보세요.</p></div>`}
 function report(c){const s=c.s,f=findings(s),k=f.length?f[0].k:'good',R=rows(s),need=R.filter(x=>x.l==='warn'||x.l==='bad').length,n=Object.keys(s).length;
  const o=[];
  o.push(`<div class="row" style="justify-content:space-between;margin:4px 0 10px"><span class="small" style="font-weight:500">${esc(c.date)} 진단${n<STEPS.length?` · ${n}/${STEPS.length}단계`:''}</span><button class="link" id="dRedo">다시 진단하기</button></div>`);
  o.push(`<h1>${HL[k]||HL.good}</h1><p class="lead" style="margin-bottom:0">${R.length}가지를 살펴봤어요.${need?` ${need}가지는 연습이 필요하고, 가장 먼저 할 것부터 골라뒀어요.`:' 지금처럼만 꾸준히 해요.'}</p>`);
  o.push(voiceCard(s));
  if(R.length)o.push(`<div class="sec"><h2>한눈에 보기</h2><span class="small">${need?`${need}가지 연습 필요`:'모두 좋아요'}</span></div><div class="rws">${R.map(x=>x.h).join('')}</div>`);
+ o.push(songCard(s));
  const ff=f.filter(x=>x.d.length).slice(0,2);
  if(ff.length)o.push(`<div class="todo"><span class="cap">먼저 손볼 것</span><ul>${ff.map(x=>`<li><h4>${esc(x.h)}</h4><p>${esc(x.p)}</p>${x.d.map(d=>`<div class="tip">${esc(d)}</div>`).join('')}</li>`).join('')}</ul></div>`);
  o.push(`<details class="more"><summary><div>숫자로 자세히 보기<span>센트·dB 원래 값, 지난번과 비교, 복사</span></div></summary><div class="in">${detail(c)}<div class="row" style="margin-top:14px"><button class="ghost" id="dCopy" style="background:var(--bg)">결과 텍스트 복사</button></div><textarea id="dTxt" hidden readonly></textarea>${D.hist.length?`<p class="small" style="margin-top:12px">지난 진단 ${D.hist.length}번 · 가장 최근 ${esc(prev().date)}</p>`:''}</div></details>`);
