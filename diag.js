@@ -197,7 +197,7 @@ function keyboard(s){const R=s.range||{},sp=s.speak,P=R.ulo!=null?practiceRange(
 function findings(s){const f=[],E=s.ear,M=s.match,I=s.interval,B=s.breath,R=s.range;
  if(E&&E.thr>100)f.push({k:'ear',h:'높낮이 구분부터 약한 편',p:`반음보다 큰 차이(${r0(E.thr)}센트)가 나야 구분했어요. 이어폰을 끼고 조용한 곳에서 진단의 귀 단계만 다시 해보세요. 그래도 같다면 부르기보다 듣기 훈련이 먼저예요.`,d:['연습의 높다·낮다 맞히기를 매일','튜너를 보면서 천천히 음 찾기']});
  if(M&&M.mae>50&&(!E||E.thr<=100))f.push({k:'voice',h:'귀는 되는데 목이 그 음을 못 찾아감',p:`평균 ${r0(M.mae)}센트 어긋났어요. 가장 흔한 유형이고, 소리를 눈으로 보면서 연습하면 빨리 좋아져요.`,d:['튜너에서 목표음 정하고 맞춘 뒤 3초 유지','허밍(음~)으로 먼저 맞추고 나서 \'아\'로']});
- if(M&&Math.abs(M.bias)>=20&&M.n>=4)f.push({k:M.bias>0?'hi':'lo',h:M.bias>0?'전체적으로 음이 높게 나옴':'전체적으로 음이 낮게 나옴',p:`평균 ${sgn(M.bias)}센트.${M.highBias-M.lowBias>20?` 특히 높은 음에서 더 높아져요(낮은 음 ${sgn(M.lowBias)}, 높은 음 ${sgn(M.highBias)}).`:M.lowBias-M.highBias>20?` 특히 높은 음에서 덜 올라가요(낮은 음 ${sgn(M.lowBias)}, 높은 음 ${sgn(M.highBias)}).`:''}${E&&E.thr>Math.abs(M.bias)?` 귀 구분 한계(${r0(E.thr)}센트)보다 작은 차이라 본인은 잘 못 느껴요.`:''}`,
+ if(M&&Math.abs(M.bias)>=20&&M.n>=4)f.push({k:M.bias>0?'hi':'lo',h:M.bias>0?'전체적으로 음이 높게 나와요':'전체적으로 음이 낮게 나와요',p:`목표보다 평균 ${Math.abs(M.bias)<100?'반음보다 조금':`반음 ${(Math.abs(M.bias)/100).toFixed(1)}개쯤`} ${M.bias>0?'높게':'낮게'} 불러요.${fin(M.lowBias)&&fin(M.highBias)&&Math.abs(M.lowBias-M.highBias)>20?` 특히 ${Math.abs(M.lowBias)>Math.abs(M.highBias)?'낮은 음':'높은 음'}에서 차이가 커요.`:''}${E&&E.thr>Math.abs(M.bias)?' 귀로 구분할 수 있는 차이보다 작아서 본인은 잘 못 느낄 수 있어요.':''}`,
   d:M.bias>0?['힘 빼고 작게 불러보기: 음이 내려와 맞으면 원인은 긴장','튜너로 눈으로 확인하며 맞추기',"'음이 뜨는지 체크'로 노래 중에 쌓이는지 확인"]:['목표보다 살짝 위를 노린다는 느낌으로','숨을 일정하게 내보내며 부르기']});
  if(M&&M.scoopRate>30)f.push({k:'scoop',h:'음을 아래에서 끌어올려 시작',p:`${r0(M.scoopRate)}%의 음이 반음 넘게 아래에서 시작했어요. 음정이 흐릿하게 들리는 주원인이에요.`,d:["연습의 '한 번에 음 찍기'",'\'나\', \'마\'처럼 자음으로 시작해서 한 번에 그 음으로']});
  if(I&&I.mae>30)f.push({k:'iv',h:'음과 음 사이 간격이 부정확',p:`평균 ${r0(I.mae)}센트 어긋났어요.${Math.abs(I.stretch)>15?` 간격을 ${I.stretch>0?'넓게':'좁게'} 부르는 경향(${sgn(I.stretch)}센트)이 있어요.`:''}`,d:['피아노 앱으로 도-미, 도-솔 같은 간격을 치고 따라 부르기','노래를 절반 속도로 튜너 보며 부르기']});
@@ -245,7 +245,7 @@ function rows(s){const o=[],E=s.ear,M=s.match,B=s.breath,R=s.range,I=s.interval,
  if(E){const t=E.thr;add('ear','듣는 귀',t<100?`반음보다 작은 차이(${r0(t)}센트)까지 구분해요`:`반음 ${(t/100).toFixed(1)}개 이상 차이 나야 구분해요`,lvl(t,25,50,100))}
  if(M){const m=M.mae;let d=m<=25?'거의 정확하게 맞춰요':m<100?`평균 ${r0(m)}센트 벗어나요. 반음 안쪽이에요`:`목표에서 평균 반음 ${(m/100).toFixed(1)}개 벗어나요`;if(Math.abs(M.bias)>=20&&m>25)d+=` · 대체로 ${M.bias>0?'높게':'낮게'} 불러요`;add('target','음 맞추기',d,lvl(m,25,50,100));
   if(M.scoopRate>30)add('up','음 시작',`${r0(M.scoopRate)}%를 아래에서 끌어올려 시작해요`,lvl(M.scoopRate,15,30,50))}
- if(I)add('iv','음 사이 간격',I.mae<=15?'간격을 정확하게 불러요':`평균 ${r0(I.mae)}센트 어긋나요${Math.abs(I.stretch)>15?` · ${I.stretch>0?'넓게':'좁게'} 부르는 편`:''}`,lvl(I.mae,15,30,50));
+ if(I)add('iv','음 사이 간격',I.mae<=15?'간격을 정확하게 불러요':`${I.mae>=100?`평균 반음 ${(I.mae/100).toFixed(1)}개쯤`:`평균 ${r0(I.mae)}센트`} 어긋나요${Math.abs(I.stretch)>15?` · ${I.stretch>0?'넓게':'좁게'} 부르는 편`:''}`,lvl(I.mae,15,30,50));
  if(B&&fin(B.sd))add('wave','음 유지',B.sd<=12?'흔들림 없이 고르게 버텨요':`길게 낼 때 음이 ${r0(B.sd)}센트쯤 흔들려요`,lvl(B.sd,12,25,40));
  if(B&&fin(B.mpt))add('wind','숨 길이',`한 숨에 ${B.mpt.toFixed(1)}초${B.mpt<10?' · 10초는 넘겨볼게요':B.mpt<15?' · 15초가 목표예요':' · 충분해요'}`,lvl(B.mpt,20,15,10,true));
  if(R&&fin(R.ulo)){const n=R.uhi-R.ulo;add('range','편하게 쓰는 음역',`${ko(R.ulo)}부터 ${ko(R.uhi)}까지, 반음 ${r0(n)}개`,lvl(n,19,14,10,true))}
